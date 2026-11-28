@@ -1,0 +1,21 @@
+{
+  "name": "kuntal-birthday-incident-2026",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:assets": "python scripts/gen_all_assets.py",
+    "build:crypto": "node scripts/build-crypto.mjs",
+    "build": "npm run build:assets && npm run build:crypto && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "verify:dist": "node scripts/verify-dist.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}

@@ -1,0 +1,80 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { ADMIN_BYPASS_TOKEN, isAdminBypassBait } from "./antiCheese.ts";
+import {
+  decryptEnvelope,
+  decryptStage,
+  encryptEnvelope,
+  normalizeKey,
+  type EncryptedBundle
+} from "./crypto.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+describe("crypto utilities", () => {
+  it("normalizes whitespace and casing consistently", () => {
+    expect(normalizeKey("  Biryani  Mario   Samosa  Aria Bike ")).toBe(
+      "biryani-mario-samosa-aria-bike"
+    );
+    expect(normalizeKey("Gift_Card_Codes_rcs.exe")).toBe("gift_card_codes_rcs.exe");
+  });
+
+  it("round-trips AES-256-GCM payloads and rejects wrong keys", async () => {
+    const envelope = await encryptEnvelope({ secret: "birthday-cake" }, "correct-key", 10_000);
+    const decrypted = await decryptEnvelope<{ secret: string }>(envelope, "correct-key");
+    expect(decrypted.secret).toBe("birthday-cake");
+
+    await expect(decryptEnvelope(envelope, "wrong-key")).rejects.toThrow();
+  });
+
+  it("flags localStorage admin bypass bait submissions", () => {
+    expect(isAdminBypassBait(ADMIN_BYPASS_TOKEN)).toBe(true);
+    expect(isAdminBypassBait("  KUNTAL_IS_CHEATING ")).toBe(true);
+    expect(isAdminBypassBait("icmp-exfil-0x2026")).toBe(false);
+  });
+});
+
+describe("generated encrypted stage bundle", () => {
+  const bundlePath = path.join(ROOT, "public", "data", "stages.enc.json");
+  const keysPath = path.join(ROOT, "keys.json");
+
+  it("decrypts all 8 stages with primary keys and override code without leaking next keys", async () => {
+    const bundle = JSON.parse(fs.readFileSync(bundlePath, "utf8")) as EncryptedBundle;
+    const keysData = JSON.parse(fs.readFileSync(keysPath, "utf8")) as {
+      hostOverrideCode: string;
+      normalizedKeys: Record<string, string>;
+    };
+
+    expect(bundle.stages).toHaveLength(8);
+
+    for (const record of bundle.stages) {
+      const keyName = `k${record.stage}`;
+      const primaryKey = keysData.normalizedKeys[keyName];
+      expect(primaryKey).toBeTruthy();
+
+      const decryptedPrimary = await decryptStage<Record<string, unknown>>(
+        record,
+        primaryKey,
+        false
+      );
+      const decryptedOverride = await decryptStage<Record<string, unknown>>(
+        record,
+        keysData.hostOverrideCode,
+        true
+      );
+      expect(decryptedPrimary).toEqual(decryptedOverride);
+
+      // Crucial security invariant: Stage N decrypted payload must never contain K_{N+1}.
+      const nextKey = keysData.normalizedKeys[`k${record.stage + 1}`];
+      if (nextKey) {
+        const serialized = JSON.stringify(decryptedPrimary).toLowerCase();
+        // Stage 7 intentionally displays all suspect names including the host's name as a choice.
+        if (record.stage !== 7) {
+          expect(serialized).not.toContain(nextKey);
+        }
+      }
+    }
+  });
+});
