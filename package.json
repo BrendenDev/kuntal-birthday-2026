@@ -10,7 +10,8 @@
     "build": "npm run build:assets && npm run build:crypto && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "verify:dist": "node scripts/verify-dist.mjs"
+    "verify:dist": "node scripts/verify-dist.mjs",
+    "deploy": "npm run build && npm run verify:dist && node scripts/deploy-pages.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
