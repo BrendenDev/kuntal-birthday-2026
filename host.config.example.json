@@ -6,6 +6,7 @@
   "secondPupName": "[Second Pup]",
   "kuntalAge": "",
   "hostOverrideCode": "host-override-2026",
+  "vaultPassword": "happy-birthday-kuntal-2026",
   "keys": {
     "k1": "icmp-exfil-0x2026",
     "k2": "Gift_Card_Codes_rcs.exe",

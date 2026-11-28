@@ -83,6 +83,8 @@ export interface AlbumPhoto {
 export interface Stage8Payload {
   headline: string;
   subtitle: string;
+  vaultPassword: string;
+  vaultUrl: string;
   ashleyMessage: string;
   photos: AlbumPhoto[];
   caseSummary: string;

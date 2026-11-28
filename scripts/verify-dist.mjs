@@ -46,6 +46,7 @@ function main() {
   const keys = JSON.parse(fs.readFileSync(path.join(ROOT, "keys.json"), "utf8"));
   const secretsToCheck = [
     keys.hostOverrideCode,
+    keys.vaultPassword,
     ...Object.values(keys.normalizedKeys)
   ].filter(Boolean);
 

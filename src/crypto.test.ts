@@ -44,10 +44,12 @@ describe("generated encrypted stage bundle", () => {
     const bundle = JSON.parse(fs.readFileSync(bundlePath, "utf8")) as EncryptedBundle;
     const keysData = JSON.parse(fs.readFileSync(keysPath, "utf8")) as {
       hostOverrideCode: string;
+      vaultPassword: string;
       normalizedKeys: Record<string, string>;
     };
 
     expect(bundle.stages).toHaveLength(8);
+    expect(keysData.vaultPassword).toBeTruthy();
 
     for (const record of bundle.stages) {
       const keyName = `k${record.stage}`;
@@ -66,10 +68,16 @@ describe("generated encrypted stage bundle", () => {
       );
       expect(decryptedPrimary).toEqual(decryptedOverride);
 
+      const serialized = JSON.stringify(decryptedPrimary).toLowerCase();
+      if (record.stage < 8) {
+        expect(serialized).not.toContain(keysData.vaultPassword.toLowerCase());
+      } else {
+        expect(serialized).toContain(keysData.vaultPassword.toLowerCase());
+      }
+
       // Crucial security invariant: Stage N decrypted payload must never contain K_{N+1}.
       const nextKey = keysData.normalizedKeys[`k${record.stage + 1}`];
       if (nextKey) {
-        const serialized = JSON.stringify(decryptedPrimary).toLowerCase();
         // Stage 7 intentionally displays all suspect names including the host's name as a choice.
         if (record.stage !== 7) {
           expect(serialized).not.toContain(nextKey);

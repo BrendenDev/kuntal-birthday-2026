@@ -50,7 +50,8 @@ export function bindCopyButton(btn: HTMLButtonElement | null, textToCopy: string
 export function renderStage0Body(): string {
   return `
     <h2>Stage 0: The Alert</h2>
-    <p>Ashley's birthday gift was phished off the family staging share and locked behind an encrypted incident console.</p>
+    <p>Ashley's birthday gift was phished off the family staging share and locked inside an encrypted vault on a rogue server on your local network.</p>
+    <p>Use this SOC Incident Console as your forensic workbench to trace the rogue server and crack its vault password.</p>
     <p>Enter the recovered <code>ACCESS_KEY</code> below to decrypt Stage 1.</p>
   `;
 }
@@ -342,16 +343,52 @@ export function renderStage8(
 
   container.innerHTML = `
     <div class="reveal-hero">
-      <h2>${escapeHtml(payload.headline)}</h2>
-      <p style="font-size: 1.5rem; margin: 0;">${escapeHtml(payload.subtitle)}</p>
+      <h2>VAULT PASSWORD CRACKED!</h2>
+      <p style="font-size: 1.35rem; margin: 0;">Attribution confirmed. Use the recovered master password below to unlock Ashley's birthday gift on the rogue server.</p>
     </div>
-    <div class="ashley-letter">${escapeHtml(payload.ashleyMessage)}</div>
-    <div class="gallery-grid">${photosHtml}</div>
-    <div class="tabs">
-      <button type="button" class="btn success" id="btn-save-case-file">Save case file</button>
+
+    <div class="callout success">
+      <div style="margin-bottom: 0.5rem;"><strong>Recovered Vault Master Password:</strong></div>
+      <div class="code-block" style="font-size: 1.45rem; color: var(--success); border-color: var(--success);">${escapeHtml(payload.vaultPassword)}</div>
+      <div class="tabs" style="margin-top: 1rem; margin-bottom: 0;">
+        <button type="button" class="btn primary" id="btn-copy-vault-pw">Copy Vault Password</button>
+        <a class="btn success" href="${escapeHtml(payload.vaultUrl)}" target="_blank" rel="noopener noreferrer">
+          Open Dummy Server Vault (${escapeHtml(payload.vaultUrl)}) &rarr;
+        </a>
+      </div>
     </div>
-    <div class="code-block" style="margin-top: 1rem;">${escapeHtml(payload.caseSummary)}</div>
+
+    <div style="margin-top: 1.25rem;">
+      <button type="button" class="btn ghost" id="btn-toggle-backup">
+        Dummy server unreachable? Open local backup copy
+      </button>
+    </div>
+
+    <div id="stage8-backup-reveal" hidden style="margin-top: 1.5rem; border-top: 2px solid var(--border); padding-top: 1.5rem;">
+      <div class="reveal-hero">
+        <h2>${escapeHtml(payload.headline)}</h2>
+        <p style="font-size: 1.5rem; margin: 0;">${escapeHtml(payload.subtitle)}</p>
+      </div>
+      <div class="ashley-letter">${escapeHtml(payload.ashleyMessage)}</div>
+      <div class="gallery-grid">${photosHtml}</div>
+      <div class="tabs">
+        <button type="button" class="btn success" id="btn-save-case-file">Save case file</button>
+      </div>
+      <div class="code-block" style="margin-top: 1rem;">${escapeHtml(payload.caseSummary)}</div>
+    </div>
   `;
+
+  bindCopyButton(container.querySelector("#btn-copy-vault-pw"), payload.vaultPassword);
+
+  const backupPanel = container.querySelector<HTMLElement>("#stage8-backup-reveal");
+  const toggleBtn = container.querySelector<HTMLButtonElement>("#btn-toggle-backup");
+  toggleBtn?.addEventListener("click", () => {
+    if (!backupPanel) return;
+    backupPanel.hidden = !backupPanel.hidden;
+    toggleBtn.textContent = backupPanel.hidden
+      ? "Dummy server unreachable? Open local backup copy"
+      : "Hide local backup copy";
+  });
 
   container.querySelectorAll<HTMLElement>(".photo-card").forEach((card) => {
     const open = () => {

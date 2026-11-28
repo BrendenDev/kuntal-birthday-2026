@@ -218,19 +218,19 @@ function buildStagePayloads(config) {
     targetIp: ip,
     targetPort: port,
     brief:
-      `Nice catch on the RTLO spoofing! Email headers confirm the attacker is operating inside our subnet at ${ip}. ` +
-      `Scan the host, find the non-standard HTTP staging port, pull its banner, and decode the payload.`,
+      `Nice catch on the RTLO spoofing! Email headers confirm the rogue vault server holding Ashley's gift is at ${ip}. ` +
+      `Scan the host with Nmap, locate the locked birthday vault service, and inspect its page for the attacker's sloppy Base64 debug leak.`,
     suggestedCommand: `nmap -sV ${ip}`,
     hints: [
       `Run \`nmap -sV ${ip}\` (or scan high ports such as 30000–32000) from your terminal.`,
-      `Open \`http://${ip}:${port}\` in your browser or fetch it with \`curl http://${ip}:${port}\`.`,
-      "Copy the Base64 string shown on the attacker's banner and decode it (`base64 -d` or CyberChef)."
+      `Open \`http://${ip}:${port}\` in your browser or fetch it with \`curl http://${ip}:${port}\`—you'll see Ashley's locked vault plus a Base64 debug blob.`,
+      "Copy the Base64 string shown on the vault page and decode it (`base64 -d` or CyberChef) to unlock Stage 3."
     ]
   };
 
   const stage3 = {
     brief:
-      "Time to bring the whole room in! Cast this screen to the TV and have the family shout out answers to all 5 questions. " +
+      "The attacker gated the next vault key-recovery module behind Kuntal's family knowledge base. Cast this screen to the TV and have the family shout out answers to all 5 questions! " +
       "Mark each card as you go, then enter the 5-word passphrase formed by joining the 5 single-word answers with hyphens (`word1-word2-word3-word4-word5`).",
     questions: config.trivia,
     hints: [
@@ -242,8 +242,8 @@ function buildStagePayloads(config) {
 
   const stage4 = {
     brief:
-      "We intercepted three PDFs from the attacker's staging bucket (`document-a.pdf`, `document-b.pdf`, and `document-c.pdf`). " +
-      "A third-party vendor swears two of them are identical because their SHA-1 hashes match. Verify both `sha1sum` and `sha256sum`.",
+      "We intercepted three audit PDFs from the attacker's vault server (`document-a.pdf`, `document-b.pdf`, and `document-c.pdf`). " +
+      "A third-party vendor swears two of them are identical because their SHA-1 hashes match. Verify both `sha1sum` and `sha256sum` to extract the next key shard.",
     files: [
       {
         label: "Suspect File A",
@@ -278,7 +278,7 @@ function buildStagePayloads(config) {
 
   const stage5 = {
     brief:
-      "The vendor claims this captured payload is protected by \"AES-4096 Military-Grade Encryption.\" " +
+      "We recovered an encrypted vault key-backup blob from the attacker's notes, advertised as \"AES-4096 Military-Grade Encryption.\" " +
       "Analyze the ciphertext below (or download the raw `.bin`) and crack it in CyberChef.",
     vendorClaim: "CIPHER SUITE: AES-4096-MILITARY-GRADE-TURBO-EDITION (Patent Pending)",
     hexBlob: readAssetHex("public/assets/stage5-vault.bin"),
@@ -292,7 +292,7 @@ function buildStagePayloads(config) {
 
   const stage6 = {
     brief:
-      "The attacker's internal TLS endpoint presented a wildly suspicious X.509 certificate. " +
+      "The rogue vault server presented a wildly suspicious X.509 certificate for its TLS listener. " +
       "Inspect the certificate fields and extensions to extract the hidden Stage 7 unlock token.",
     pemText: readAssetText("public/assets/stage6-cert.pem"),
     pemUrl: "./assets/stage6-cert.pem",
@@ -305,8 +305,8 @@ function buildStagePayloads(config) {
 
   const stage7 = {
     brief:
-      "Final attribution! Threat intelligence correlated the staging traffic, endpoint telemetry, and the YARA match below. " +
-      "Review the indicators and select the true mastermind from the suspect lineup to recover Ashley's gift.",
+      "Final attribution! Threat intelligence correlated the vault traffic, endpoint telemetry, and the YARA match below. " +
+      "Review the indicators and select the true mastermind from the suspect lineup to finish cracking the Dummy Server vault password.",
     sourceIpObserved: "127.0.0.1 (::1 loopback)",
     yaraRule: [
       "rule APT_MEOW {",
@@ -353,19 +353,24 @@ function buildStagePayloads(config) {
     hints: [
       "Notice the origin IP resolved to `127.0.0.1` / `::1`—the threat was right inside the house the entire time.",
       "Who handed you the USB stick and set up the dummy server?",
-      `Click the suspect card for ${config.hostName} to close the incident.`
+      `Click the suspect card for ${config.hostName} to reveal the cracked vault password.`
     ]
   };
+
+  const vaultPassword = normalizeKey(config.vaultPassword);
+  const vaultUrl = `http://${ip}:${port}`;
 
   const stage8 = {
     headline: "INCIDENT CLOSED.",
     subtitle: `Happy Birthday${ageNote}, Kuntal!`,
+    vaultPassword,
+    vaultUrl,
     ashleyMessage: loadAshleyMessage(config),
     photos: loadAlbumPhotos(config),
     caseSummary: [
       "Case ID: CASE-2026-KUNTAL",
-      "Status: RESOLVED — Gift Recovered",
-      "Stages Cleared: 0 (PCAP) -> 1 (Phishing/RTLO) -> 2 (Nmap) -> 3 (Family Trivia) -> 4 (SHAttered) -> 5 (XOR) -> 6 (X.509) -> 7 (Attribution)",
+      "Status: RESOLVED — Vault Password Cracked & Gift Recovered",
+      "Stages Cleared: 0 (PCAP) -> 1 (Phishing/RTLO) -> 2 (Nmap) -> 3 (Family Trivia) -> 4 (SHAttered) -> 5 (XOR) -> 6 (X.509) -> 7 (Attribution) -> 8 (Vault Unlocked)",
       "Severity: Birthday Critical -> Heartfelt"
     ].join("\n")
   };
@@ -428,6 +433,7 @@ async function main() {
     caseUrl: config.caseUrl,
     dummyLaptopIp: config.dummyLaptopIp,
     dummyLaptopPort: config.dummyLaptopPort,
+    vaultPassword: normalizeKey(config.vaultPassword),
     hostOverrideCode: overrideBase,
     normalizedKeys
   };
@@ -439,7 +445,8 @@ async function main() {
 
 - **Config Source:** \`${path.basename(sourcePath)}\`
 - **Case URL:** \`${config.caseUrl}\`
-- **Dummy Laptop Target:** \`${config.dummyLaptopIp}:${config.dummyLaptopPort}\`
+- **Dummy Laptop Vault Server:** \`http://${config.dummyLaptopIp}:${config.dummyLaptopPort}\` (run \`python server.py\`)
+- **Stage 8 Vault Master Password:** \`${normalizeKey(config.vaultPassword)}\`
 - **Host Override Code (unlocks any stage via footer button):** \`${overrideBase}\`
 
 ## Stage Keys (Normalized)
@@ -453,7 +460,7 @@ async function main() {
 | Stage 5 (XOR) | First 8 hex chars of shared SHAttered SHA-1 | \`${normalizedKeys.k5}\` |
 | Stage 6 (Cert) | CyberChef XOR Brute Force on \`stage5-vault.bin\` | \`${normalizedKeys.k6}\` |
 | Stage 7 (Attribution) | SAN DNS / OU inside \`stage6-cert.pem\` | \`${normalizedKeys.k7}\` |
-| Stage 8 (Reveal) | Click host suspect card (\`${config.hostName}\`) | \`${normalizedKeys.k8}\` |
+| Stage 8 (Vault Password) | Click host suspect card (\`${config.hostName}\`) | \`${normalizedKeys.k8}\` |
 `;
   fs.writeFileSync(path.join(ROOT_DIR, "host_cheat_sheet.md"), cheatSheet, "utf8");
 

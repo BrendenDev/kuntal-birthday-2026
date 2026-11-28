@@ -389,7 +389,8 @@ SUBJECT:  Exfiltration of Ashley's Birthday Gift
 SUMMARY:
 Ashley prepared a birthday photo album and personal message for you.
 Minutes ago, an unknown threat actor inside the local network
-phished the package off the staging share and encrypted the portal.
+phished the package off the staging share and locked it inside an
+encrypted vault on a rogue server on your LAN.
 
 We captured a brief packet trace (`evidence.pcap`) from the compromised
 segment right before the attacker went quiet.
@@ -397,9 +398,10 @@ segment right before the attacker went quiet.
 YOUR OBJECTIVE (STAGE 0):
 1. Open `evidence.pcap` in Wireshark.
 2. Separate the noisy IoT/HTTP decoys from the real exfiltration traffic.
-3. Recover the Case Portal URL (`CASE_URL`) and Stage 1 decryption
-   token (`ACCESS_KEY`).
-4. Open the Case Portal in your browser (not via file://) and begin triage.
+3. Recover the SOC Incident Console URL (`CASE_URL`) and Stage 1
+   decryption token (`ACCESS_KEY`).
+4. Open the SOC Incident Console in your browser (not via file://) to
+   trace the rogue server and crack the vault password.
 
 Good luck, Kuntal. Everyone is watching the big screen.
 ====================================================================

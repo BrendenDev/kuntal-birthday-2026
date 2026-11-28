@@ -1,9 +1,507 @@
-"""Generate Stage 2 Dummy Laptop HTTP server payload and host setup guide."""
+"""Generate Stage 2 Dummy Laptop encrypted vault server (server.py, vault.enc.json, README.md)."""
 
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+from pathlib import Path
+
 from config_loader import ROOT_DIR, load_host_config
+
+ITERATIONS = 150_000
+
+SUPPORTED_IMAGE_MIMES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
+
+
+def normalize_key(raw: str) -> str:
+    return re.sub(r"\s+", "-", raw.strip().lower())
+
+
+def load_ashley_message(cfg: dict) -> str:
+    msg_path = ROOT_DIR / "private-assets" / "ashley_message.md"
+    if msg_path.exists():
+        return msg_path.read_text(encoding="utf-8").strip()
+    return str(cfg["ashleyMessage"]).strip()
+
+
+def make_placeholder_svg_data_url(title: str, subtitle: str, accent: str) -> str:
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141b24"/>
+      <stop offset="100%" stop-color="#1e2a38"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" rx="24" fill="url(#bg)"/>
+  <rect x="28" y="28" width="904" height="584" rx="16" fill="none" stroke="{accent}" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="480" y="280" text-anchor="middle" fill="#e6edf3" font-family="Segoe UI, Arial, sans-serif" font-size="38" font-weight="700">{title}</text>
+  <text x="480" y="340" text-anchor="middle" fill="#9fb0c4" font-family="Segoe UI, Arial, sans-serif" font-size="24">{subtitle}</text>
+  <text x="480" y="420" text-anchor="middle" fill="{accent}" font-family="Consolas, monospace" font-size="18">[HOST: Drop real photos into private-assets/photos/ before final build]</text>
+</svg>"""
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
+def load_album_photos(cfg: dict) -> list[dict[str, str]]:
+    photos_dir = ROOT_DIR / "private-assets" / "photos"
+    if photos_dir.exists():
+        files = sorted(
+            f for f in photos_dir.iterdir()
+            if f.is_file() and f.suffix.lower() in SUPPORTED_IMAGE_MIMES
+        )
+        if files:
+            result = []
+            for file in files:
+                mime = SUPPORTED_IMAGE_MIMES[file.suffix.lower()]
+                caption = re.sub(r"^\d+\s*", "", re.sub(r"[-_]+", " ", file.stem)).strip()
+                result.append(
+                    {
+                        "caption": caption or "Birthday Memory",
+                        "dataUrl": f"data:{mime};base64,{base64.b64encode(file.read_bytes()).decode('ascii')}",
+                    }
+                )
+            return result
+
+    second_pup = cfg.get("secondPupName", "[Second Pup]")
+    return [
+        {
+            "caption": "Placeholder Photo 1 — Kuntal & Ashley",
+            "dataUrl": make_placeholder_svg_data_url(
+                "Photo Slot 01: Kuntal & Ashley",
+                "Add JPG/PNG/WebP photos to private-assets/photos/",
+                "#58a6ff",
+            ),
+        },
+        {
+            "caption": f"Placeholder Photo 2 — Aria, Leo, Teddy & {second_pup}",
+            "dataUrl": make_placeholder_svg_data_url(
+                "Photo Slot 02: The Pet Crew",
+                f"Aria, Leo, Teddy & {second_pup}",
+                "#3fb950",
+            ),
+        },
+        {
+            "caption": "Placeholder Photo 3 — Adventures & Memories",
+            "dataUrl": make_placeholder_svg_data_url(
+                "Photo Slot 03: Birthday Highlights",
+                "Locked inside the Dummy Server Vault",
+                "#f2cc60",
+            ),
+        },
+    ]
+
+
+def keystream_sha256_ctr(enc_key: bytes, nonce: bytes, length: int) -> bytes:
+    blocks = []
+    counter = 0
+    produced = 0
+    while produced < length:
+        blocks.append(hashlib.sha256(enc_key + nonce + counter.to_bytes(8, "big")).digest())
+        counter += 1
+        produced += 32
+    return b"".join(blocks)[:length]
+
+
+def encrypt_vault(payload: dict, password: str) -> dict:
+    salt = os.urandom(16)
+    nonce = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256",
+        normalize_key(password).encode("utf-8"),
+        salt,
+        ITERATIONS,
+        dklen=64,
+    )
+    enc_key, mac_key = dk[:32], dk[32:]
+    plaintext = json.dumps(payload).encode("utf-8")
+    stream = keystream_sha256_ctr(enc_key, nonce, len(plaintext))
+    ciphertext = bytes(a ^ b for a, b in zip(plaintext, stream))
+    tag = hmac.new(mac_key, salt + nonce + ciphertext, hashlib.sha256).digest()
+    return {
+        "kdf": "PBKDF2-HMAC-SHA256",
+        "iterations": ITERATIONS,
+        "salt": base64.b64encode(salt).decode("ascii"),
+        "nonce": base64.b64encode(nonce).decode("ascii"),
+        "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
+        "tag": base64.b64encode(tag).decode("ascii"),
+    }
+
+
+def decrypt_vault(envelope: dict, password: str) -> dict:
+    salt = base64.b64decode(envelope["salt"])
+    nonce = base64.b64decode(envelope["nonce"])
+    ciphertext = base64.b64decode(envelope["ciphertext"])
+    tag = base64.b64decode(envelope["tag"])
+    iterations = int(envelope["iterations"])
+
+    dk = hashlib.pbkdf2_hmac(
+        "sha256",
+        normalize_key(password).encode("utf-8"),
+        salt,
+        iterations,
+        dklen=64,
+    )
+    enc_key, mac_key = dk[:32], dk[32:]
+    expected_tag = hmac.new(mac_key, salt + nonce + ciphertext, hashlib.sha256).digest()
+    if not hmac.compare_digest(tag, expected_tag):
+        raise ValueError("HMAC verification failed")
+    stream = keystream_sha256_ctr(enc_key, nonce, len(ciphertext))
+    plaintext = bytes(a ^ b for a, b in zip(ciphertext, stream))
+    return json.loads(plaintext.decode("utf-8"))
+
+
+def build_server_script(port: int, k3_b64: str) -> str:
+    return f'''"""Stage 2 & Stage 8 Dummy Attack Vault Server (stdlib only, zero pip deps)."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+PORT = {port}
+K3_B64 = "{k3_b64}"
+VAULT_PATH = Path(__file__).resolve().parent / "vault.enc.json"
+
+
+def normalize_key(raw: str) -> str:
+    return re.sub(r"\\s+", "-", raw.strip().lower())
+
+
+def keystream_sha256_ctr(enc_key: bytes, nonce: bytes, length: int) -> bytes:
+    blocks = []
+    counter = 0
+    produced = 0
+    while produced < length:
+        blocks.append(hashlib.sha256(enc_key + nonce + counter.to_bytes(8, "big")).digest())
+        counter += 1
+        produced += 32
+    return b"".join(blocks)[:length]
+
+
+def decrypt_vault(envelope: dict, password: str) -> dict:
+    salt = base64.b64decode(envelope["salt"])
+    nonce = base64.b64decode(envelope["nonce"])
+    ciphertext = base64.b64decode(envelope["ciphertext"])
+    tag = base64.b64decode(envelope["tag"])
+    iterations = int(envelope["iterations"])
+
+    dk = hashlib.pbkdf2_hmac(
+        "sha256",
+        normalize_key(password).encode("utf-8"),
+        salt,
+        iterations,
+        dklen=64,
+    )
+    enc_key, mac_key = dk[:32], dk[32:]
+    expected_tag = hmac.new(mac_key, salt + nonce + ciphertext, hashlib.sha256).digest()
+    if not hmac.compare_digest(tag, expected_tag):
+        raise ValueError("Invalid vault password")
+    stream = keystream_sha256_ctr(enc_key, nonce, len(ciphertext))
+    plaintext = bytes(a ^ b for a, b in zip(ciphertext, stream))
+    return json.loads(plaintext.decode("utf-8"))
+
+
+INDEX_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROGUE VAULT // PORT {port}</title>
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #131d2b 0%, #090d12 65%);
+      color: #eef3f8;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 20px;
+      line-height: 1.55;
+      padding: 2rem;
+    }}
+    code, pre {{ font-family: Consolas, "Courier New", monospace; }}
+    .wrap {{ max-width: 1040px; margin: 0 auto; }}
+    .box {{
+      border: 2px solid #f85149;
+      border-radius: 16px;
+      padding: 2rem;
+      background: #121923;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
+    }}
+    .box.unlocked {{ border-color: #3fb950; }}
+    .banner {{ color: #39ff14; font-size: 0.95rem; overflow-x: auto; margin-top: 0; }}
+    .token-box {{
+      background: #070b10;
+      border: 1px dashed #58a6ff;
+      color: #58a6ff;
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      font-size: 1.25rem;
+      word-break: break-all;
+      margin: 0.75rem 0 1.5rem;
+    }}
+    .unlock-row {{ display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }}
+    input[type="text"], input[type="password"] {{
+      flex: 1 1 320px;
+      background: #070b10;
+      color: #eef3f8;
+      border: 2px solid #2a3647;
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      font-family: Consolas, monospace;
+      font-size: 1.1rem;
+    }}
+    button {{
+      border: 1px solid #388bfd;
+      background: #1f6feb;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 0.85rem 1.4rem;
+      border-radius: 10px;
+      cursor: pointer;
+    }}
+    button.success {{ background: #238636; border-color: #2ea043; }}
+    .alert {{
+      margin-top: 1rem;
+      padding: 0.9rem 1.1rem;
+      border-radius: 10px;
+      border-left: 4px solid #f85149;
+      background: rgba(248, 81, 73, 0.14);
+      color: #ffb3ad;
+    }}
+    .letter {{
+      background: #141e2a;
+      border: 1px solid rgba(242, 204, 96, 0.5);
+      border-radius: 14px;
+      padding: 1.75rem 2rem;
+      white-space: pre-wrap;
+      font-size: 1.22rem;
+      line-height: 1.75;
+      margin: 1.5rem 0;
+    }}
+    .gallery {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 1.25rem;
+      margin: 1.5rem 0;
+    }}
+    .photo-card {{
+      background: #182230;
+      border: 1px solid #2a3647;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+    }}
+    .photo-card img {{ width: 100%; height: 230px; object-fit: cover; display: block; }}
+    .photo-caption {{ padding: 0.85rem 1rem; font-size: 1rem; }}
+    .summary {{
+      background: #070b10;
+      border: 1px solid #2a3647;
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      color: #9fb0c4;
+      white-space: pre-wrap;
+      font-size: 0.95rem;
+    }}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="box" id="vault-box">
+      <div id="locked-view">
+<pre class="banner">
+ _   _    _    ____ _  _______ ____  __  __    _    _   _
+| | | |  / \\  / ___| |/ / ____|  _ \\|  \\/  |  / \\  | \\ | |
+| |_| | / _ \\| |   | ' /|  _| | |_) | |\\/| | / _ \\ |  \\| |
+|  _  |/ ___ \\ |___| . \\| |___|  _ <| |  | |/ ___ \\| |\\  |
+|_| |_/_/   \\_\\____|_|\\_\\_____|_| \\_\\_|  |_/_/   \\_\\_| \\_|
+      STOLEN BIRTHDAY GIFT VAULT // PORT {port}
+</pre>
+        <h1 style="color:#ff7b72; margin-bottom:0.4rem;">STATUS: LOCKED — Ashley's Birthday Archive</h1>
+        <p style="color:#9fb0c4; margin-top:0;">
+          The stolen photo album and birthday message are encrypted inside <code>vault.enc.json</code> on this server.
+        </p>
+
+        <div style="border-top:1px solid #2a3647; padding-top:1rem; margin-top:1.25rem;">
+          <strong>[SLOPPY ATTACKER DEBUG LEAK // NEXT_STAGE_BLOB (Base64)]:</strong>
+          <div class="token-box" id="stage3-b64">{k3_b64}</div>
+          <p style="color:#9fb0c4; font-size:0.95rem; margin-top:-0.75rem;">
+            (Stage 2) Decode the Base64 token above and feed it into your SOC Incident Console to keep cracking the vault password.
+          </p>
+        </div>
+
+        <div style="border-top:1px solid #2a3647; padding-top:1.25rem; margin-top:1.25rem;">
+          <label for="vault-pw"><strong>(Stage 8) Enter Cracked Vault Master Password to Unlock Gift:</strong></label>
+          <div class="unlock-row">
+            <input id="vault-pw" type="text" autocomplete="off" spellcheck="false" placeholder="Enter cracked vault password..." />
+            <button id="unlock-btn" type="button">Unlock Vault</button>
+          </div>
+          <div id="vault-error" class="alert" hidden></div>
+        </div>
+      </div>
+
+      <div id="unlocked-view" hidden></div>
+    </section>
+  </main>
+
+  <script>
+    function esc(text) {{
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }}
+
+    function saveCaseFile(vault) {{
+      const photosMarkup = vault.photos.map((p) =>
+        `<figure style="margin:0;background:#182230;border:1px solid #2a3647;border-radius:12px;overflow:hidden;">` +
+        `<img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" style="width:100%;display:block;" />` +
+        `<figcaption style="padding:12px 16px;font-size:16px;color:#eef3f8;">${{esc(p.caption)}}</figcaption></figure>`
+      ).join("\\n");
+      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>CASE-2026-KUNTAL</title></head>` +
+        `<body style="margin:0;background:#0b0f14;color:#eef3f8;font-family:'Segoe UI',sans-serif;padding:32px;line-height:1.65;">` +
+        `<main style="max-width:960px;margin:0 auto;">` +
+        `<h1 style="color:#3fb950;font-size:40px;margin-bottom:6px;">${{esc(vault.headline)}}</h1>` +
+        `<p style="font-size:22px;color:#9fb0c4;margin-top:0;">${{esc(vault.subtitle)}}</p>` +
+        `<div style="background:#141e2a;border:1px solid #f2cc60;border-radius:14px;padding:24px;white-space:pre-wrap;font-size:19px;">${{esc(vault.ashleyMessage)}}</div>` +
+        `<h2 style="margin-top:32px;">Recovered Birthday Album</h2>` +
+        `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;">${{photosMarkup}}</div>` +
+        `<pre style="margin-top:32px;background:#070b10;padding:16px;border-radius:10px;color:#9fb0c4;white-space:pre-wrap;">${{esc(vault.caseSummary)}}</pre>` +
+        `</main></body></html>`;
+      const blob = new Blob([html], {{ type: "text/html;charset=utf-8" }});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Kuntal_Birthday_Case_File.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }}
+
+    function openLightbox(photo) {{
+      const bg = document.createElement("div");
+      bg.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.82);display:grid;place-items:center;padding:1.5rem;z-index:99;";
+      bg.innerHTML = `<div style="max-width:920px;width:100%;background:#121923;border:2px solid #2a3647;border-radius:16px;padding:1.5rem;text-align:center;">` +
+        `<img src="${{photo.dataUrl}}" alt="${{esc(photo.caption)}}" style="max-width:100%;max-height:75vh;border-radius:10px;display:block;margin:0 auto 1rem;" />` +
+        `<p>${{esc(photo.caption)}}</p><button type="button" id="lb-close">Close</button></div>`;
+      bg.addEventListener("click", (ev) => {{ if (ev.target === bg) bg.remove(); }});
+      bg.querySelector("#lb-close").addEventListener("click", () => bg.remove());
+      document.body.appendChild(bg);
+    }}
+
+    async function unlockVault() {{
+      const pw = document.getElementById("vault-pw").value;
+      const err = document.getElementById("vault-error");
+      if (pw.trim().toLowerCase() === "kuntal_is_cheating") {{
+        err.textContent = "[IDS ALERT] Attempted admin bypass detected. Do the actual forensics, Kuntal.";
+        err.hidden = false;
+        return;
+      }}
+      err.hidden = true;
+      const res = await fetch("/api/unlock", {{
+        method: "POST",
+        headers: {{ "Content-Type": "application/json" }},
+        body: JSON.stringify({{ password: pw }})
+      }});
+      const data = await res.json();
+      if (!res.ok || !data.ok) {{
+        err.textContent = data.error || "Invalid vault password.";
+        err.hidden = false;
+        return;
+      }}
+      const vault = data.vault;
+      document.getElementById("vault-box").classList.add("unlocked");
+      document.getElementById("locked-view").hidden = true;
+      const unlocked = document.getElementById("unlocked-view");
+      unlocked.hidden = false;
+      unlocked.innerHTML =
+        `<div style="text-align:center;border-bottom:2px solid rgba(63,185,80,0.35);padding-bottom:1.25rem;">` +
+        `<h1 style="color:#3fb950;font-size:2.75rem;margin:0 0 0.35rem;">${{esc(vault.headline)}}</h1>` +
+        `<p style="font-size:1.5rem;margin:0;">${{esc(vault.subtitle)}}</p></div>` +
+        `<div class="letter">${{esc(vault.ashleyMessage)}}</div>` +
+        `<div class="gallery">${{vault.photos.map((p, i) =>
+          `<div class="photo-card" data-idx="${{i}}"><img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" /><div class="photo-caption">${{esc(p.caption)}}</div></div>`
+        ).join("")}}</div>` +
+        `<div style="margin-bottom:1rem;"><button type="button" class="success" id="btn-save-case">Save case file</button></div>` +
+        `<pre class="summary">${{esc(vault.caseSummary)}}</pre>`;
+
+      unlocked.querySelectorAll(".photo-card").forEach((el) => {{
+        el.addEventListener("click", () => openLightbox(vault.photos[Number(el.dataset.idx)]));
+      }});
+      document.getElementById("btn-save-case").addEventListener("click", () => saveCaseFile(vault));
+    }}
+
+    document.getElementById("unlock-btn").addEventListener("click", unlockVault);
+    document.getElementById("vault-pw").addEventListener("keydown", (ev) => {{
+      if (ev.key === "Enter") unlockVault();
+    }});
+  </script>
+</body>
+</html>
+"""
+
+
+class VaultHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path.split("?", 1)[0] in ("/", "/index.html"):
+            body = INDEX_HTML.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        self.send_response(404)
+        self.end_headers()
+
+    def do_POST(self) -> None:
+        if self.path != "/api/unlock":
+            self.send_response(404)
+            self.end_headers()
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        raw_body = self.rfile.read(length)
+        try:
+            data = json.loads(raw_body.decode("utf-8"))
+            password = str(data.get("password", ""))
+            envelope = json.loads(VAULT_PATH.read_text(encoding="utf-8"))
+            vault = decrypt_vault(envelope, password)
+            payload = json.dumps({{"ok": True, "vault": vault}}).encode("utf-8")
+            self.send_response(200)
+        except Exception:
+            payload = json.dumps({{"ok": False, "error": "Invalid vault password. Keep cracking!"}}).encode("utf-8")
+            self.send_response(403)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, format: str, *args: object) -> None:
+        print(f"[vault-server] {{self.address_string()}} - {{format % args}}")
+
+
+if __name__ == "__main__":
+    print(f"[vault-server] Listening on http://0.0.0.0:{{PORT}} (serving locked vault)")
+    ThreadingHTTPServer(("0.0.0.0", PORT), VaultHandler).serve_forever()
+'''
 
 
 def main() -> None:
@@ -12,70 +510,51 @@ def main() -> None:
     port = int(cfg.get("dummyLaptopPort", 31337))
     k3 = cfg["keys"]["k3"]
     k3_b64 = base64.b64encode(k3.encode("utf-8")).decode("ascii")
+    vault_password = cfg["vaultPassword"]
+    age_note = f" (Birthday #{cfg['kuntalAge']})" if cfg.get("kuntalAge") else ""
 
     out_dir = ROOT_DIR / "dummy-server"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    html = f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>TOTALLY_LEGIT_ENDPOINT // PORT {port}</title>
-  <style>
-    body {{
-      background: #090d12;
-      color: #39ff14;
-      font-family: Consolas, "Courier New", monospace;
-      margin: 0;
-      padding: 2.5rem;
-      line-height: 1.6;
-    }}
-    .box {{
-      max-width: 820px;
-      margin: 0 auto;
-      border: 2px solid #39ff14;
-      padding: 2rem;
-      background: #0f1620;
-    }}
-    .token {{
-      background: #05080b;
-      border: 1px dashed #58a6ff;
-      color: #58a6ff;
-      padding: 1rem;
-      font-size: 1.35rem;
-      word-break: break-all;
-    }}
-    .muted {{ color: #8b949e; }}
-  </style>
-</head>
-<body>
-  <div class="box">
-<pre>
- _   _    _    ____ _  _______ ____  __  __    _    _   _ 
-| | | |  / \\  / ___| |/ / ____|  _ \\|  \\/  |  / \\  | \\ | |
-| |_| | / _ \\| |   | ' /|  _| | |_) | |\\/| | / _ \\ |  \\| |
-|  _  |/ ___ \\ |___| . \\| |___|  _ <| |  | |/ ___ \\| |\\  |
-|_| |_/_/   \\_\\____|_|\\_\\_____|_| \\_\\_|  |_/_/   \\_\\_| \\_|
-      ENDPOINT DIAGNOSTIC BANNER // PORT {port}
-</pre>
-    <p><strong>STATUS:</strong> Definitely NOT an attacker staging node. Nothing to see here, Kuntal.</p>
-    <p><strong>NEXT_STAGE_BLOB (Base64):</strong></p>
-    <div class="token" id="stage3-b64">{k3_b64}</div>
-    <p class="muted">Decode the Base64 string above and submit it in the SOC Incident Console to unlock Stage 3.</p>
-  </div>
-</body>
-</html>
-"""
-    (out_dir / "index.html").write_text(html, encoding="utf-8")
+    vault_payload = {
+        "headline": "INCIDENT CLOSED.",
+        "subtitle": f"Happy Birthday{age_note}, Kuntal!",
+        "ashleyMessage": load_ashley_message(cfg),
+        "photos": load_album_photos(cfg),
+        "caseSummary": "\n".join(
+            [
+                "Case ID: CASE-2026-KUNTAL",
+                "Status: RESOLVED — Dummy Server Vault Decrypted",
+                "Stages Cleared: 0 (PCAP) -> 1 (Phishing/RTLO) -> 2 (Nmap) -> 3 (Family Trivia) -> 4 (SHAttered) -> 5 (XOR) -> 6 (X.509) -> 7 (Attribution) -> 8 (Vault Unlocked)",
+                "Severity: Birthday Critical -> Heartfelt",
+            ]
+        ),
+    }
 
-    readme = f"""# Stage 2 Dummy Attack Server — Setup Guide
+    envelope = encrypt_vault(vault_payload, vault_password)
+    vault_path = out_dir / "vault.enc.json"
+    vault_path.write_text(json.dumps(envelope, indent=2), encoding="utf-8")
 
-Copy this entire `dummy-server/` folder onto your spare/dummy Windows laptop before the party.
+    # Verify round-trip encryption & wrong-password rejection right at build time.
+    recovered = decrypt_vault(envelope, vault_password)
+    assert recovered["headline"] == "INCIDENT CLOSED."
+    try:
+        decrypt_vault(envelope, "definitely-wrong-password")
+        raise AssertionError("Expected wrong vault password to fail HMAC check!")
+    except ValueError:
+        pass
+
+    server_path = out_dir / "server.py"
+    server_path.write_text(build_server_script(port, k3_b64), encoding="utf-8")
+
+    readme = f"""# Stage 2 & Stage 8 Dummy Attack Vault Server — Setup Guide
+
+Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `README.md`) onto your spare/dummy Windows laptop before the party.
 
 ## Configured Target
 - **Expected LAN IP:** `{ip}`
 - **Port:** `{port}`
-- **Served Base64 Token:** `{k3_b64}`
+- **Leaked Stage 2 Base64 Token:** `{k3_b64}`
 
 ## Party-Day Setup (30 Minutes Before Kickoff)
 1. **Use Ethernet (Recommended):** Plug the dummy laptop directly into your router via Ethernet so Wi-Fi AP/client isolation cannot block Kuntal's Nmap scan.
@@ -89,11 +568,11 @@ Copy this entire `dummy-server/` folder onto your spare/dummy Windows laptop bef
    ```powershell
    ipconfig
    ```
-   Confirm the IPv4 address matches `{ip}` (set a router DHCP reservation in advance if possible; otherwise update `dummyLaptopIp` in `host.config.json` and rebuild).
-5. **Start the Dummy Server:**
+   Confirm the IPv4 address matches `{ip}` (see `HOST_RUNBOOK.md` for router DHCP reservation or quick-sync options).
+5. **Start the Dummy Vault Server:**
    ```powershell
    cd path\\to\\dummy-server
-   python -m http.server {port}
+   python server.py
    ```
 6. **Smoke Test from Another Machine:**
    ```powershell
@@ -102,15 +581,21 @@ Copy this entire `dummy-server/` folder onto your spare/dummy Windows laptop bef
    ```
 
 ## Post-Party Cleanup
-1. Press `Ctrl+C` in the terminal running `python -m http.server {port}`.
+1. Press `Ctrl+C` in the terminal running `python server.py`.
 2. **Re-enable Windows Firewall:**
    ```powershell
    Set-NetFirewallProfile -Profile Domain,Public,Private -Enabled True
    ```
 """
     (out_dir / "README.md").write_text(readme, encoding="utf-8")
+
+    # Clean up legacy index.html from earlier static-only dummy-server layout if present.
+    legacy_index = out_dir / "index.html"
+    if legacy_index.exists():
+        legacy_index.unlink()
+
     print(f"[gen_stage2_server] Using config: {cfg_path.name}")
-    print(f"[gen_stage2_server] Wrote {out_dir / 'index.html'} and {out_dir / 'README.md'}")
+    print(f"[gen_stage2_server] Wrote {server_path}, {vault_path}, and {out_dir / 'README.md'}")
 
 
 if __name__ == "__main__":
