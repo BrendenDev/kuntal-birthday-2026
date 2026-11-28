@@ -49,13 +49,8 @@ export function bindCopyButton(btn: HTMLButtonElement | null, textToCopy: string
 
 export function renderStage0Body(): string {
   return `
-    <h2>Stage 0: The Alert (<code>evidence.pcap</code>)</h2>
+    <h2>Stage 0: The Alert</h2>
     <p>Ashley's birthday gift was phished off the family staging share and locked behind an encrypted incident console.</p>
-    <div class="callout">
-      <strong>Your First Assignment:</strong> Inspect <code>evidence.pcap</code> from the
-      <strong>EVIDENCE: DO NOT TOUCH</strong> USB stick in Wireshark. Ignore the noisy smart-appliance HTTP traffic and extract the
-      <code>ACCESS_KEY</code> hidden inside the ICMP exfiltration packet.
-    </div>
     <p>Enter the recovered <code>ACCESS_KEY</code> below to decrypt Stage 1.</p>
   `;
 }

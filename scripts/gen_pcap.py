@@ -36,7 +36,7 @@ def build_ipv4_packet(
     version_ihl = (4 << 4) | 5
     tos = 0
     total_length = 20 + len(payload)
-    flags_frag = 0x4000  # Don't fragment
+    flags_frag = 0x4000
     src = socket.inet_aton(src_ip)
     dst = socket.inet_aton(dst_ip)
     header_wo_csum = struct.pack(
@@ -119,6 +119,29 @@ def build_tcp_segment(
     )
 
 
+def build_udp_datagram(
+    src_ip: str, dst_ip: str, src_port: int, dst_port: int, payload: bytes
+) -> bytes:
+    length = 8 + len(payload)
+    udp_wo_csum = struct.pack("!HHHH", src_port, dst_port, length, 0) + payload
+    pseudo = (
+        socket.inet_aton(src_ip)
+        + socket.inet_aton(dst_ip)
+        + struct.pack("!BBH", 0, 17, length)
+    )
+    csum = internet_checksum(pseudo + udp_wo_csum) or 0xFFFF
+    return struct.pack("!HHHH", src_port, dst_port, length, csum) + payload
+
+
+def build_dns_query(txid: int, domain: str) -> bytes:
+    qname = b"".join(
+        bytes([len(label)]) + label.encode("ascii") for label in domain.split(".") if label
+    ) + b"\x00"
+    header = struct.pack("!HHHHHH", txid, 0x0100, 1, 0, 0, 0)
+    question = qname + struct.pack("!HH", 1, 1)
+    return header + question
+
+
 def build_icmp_echo(icmp_type: int, ident: int, seq: int, payload: bytes) -> bytes:
     header_wo_csum = struct.pack("!BBHHH", icmp_type, 0, 0, ident, seq) + payload
     csum = internet_checksum(header_wo_csum)
@@ -146,19 +169,32 @@ def main() -> None:
     usb_dir.mkdir(parents=True, exist_ok=True)
 
     base_ts = int(time.mktime((2026, 11, 28, 18, 30, 0, 0, 0, -1)))
-    src_mac = "02:42:ac:11:00:0a"
-    dst_mac = "02:42:ac:11:00:63"
+    client_mac = "02:42:ac:11:00:0a"
+    router_mac = "02:42:ac:11:00:63"
 
-    http_decoys = [
+    dns_decoys = [
+        ("10.42.0.14", "10.42.0.1", "toast-telemetry.local"),
+        ("10.42.0.18", "10.42.0.1", "veg-inventory.fridge.local"),
+        ("10.42.0.21", "10.42.0.1", "chai-kettle.home.local"),
+        ("10.42.0.25", "10.42.0.1", "cat-cam-aria.local"),
+        ("10.42.0.29", "10.42.0.1", "icebath-timer.local"),
+        ("10.42.0.31", "10.42.0.1", "roomba-soc-agent.local"),
+        ("10.42.0.22", "10.42.0.1", "updates.hackerman-shareware.invalid"),
+        ("10.42.0.14", "10.42.0.1", "firmware.smarttoaster.local"),
+    ]
+
+    http_exchanges = [
         (
             "10.42.0.14",
             "10.42.0.80",
             51204,
             80,
-            b"GET /toast/brownness?level=burnt HTTP/1.1\r\n"
+            b"GET /toast/brownness?level=lightly_charred HTTP/1.1\r\n"
             b"Host: toaster.local\r\n"
             b"User-Agent: SmartToaster OS 1.0\r\n"
             b"Accept: */*\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 31\r\n\r\n"
+            b'{"toast":"ready","crumbs":9001}',
         ),
         (
             "10.42.0.18",
@@ -169,6 +205,21 @@ def main() -> None:
             b"Host: fridge.local\r\n"
             b"User-Agent: SmartFridge/2.4 (Vegetarian-Alert; No-Steak-Detected)\r\n"
             b"X-Ice-Bath-Timer: 3m00s\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 26\r\n\r\n"
+            b"paneer=stocked; steak=0;\r\n",
+        ),
+        (
+            "10.42.0.21",
+            "10.42.0.80",
+            51211,
+            8080,
+            b"POST /boil/chai HTTP/1.1\r\n"
+            b"Host: kettle.local:8080\r\n"
+            b"User-Agent: SmartKettle/0.9 (Cardamom-Turbo)\r\n"
+            b"Content-Length: 16\r\n\r\n"
+            b"cups=4&ginger=1\n",
+            b"HTTP/1.1 202 Accepted\r\nContent-Type: text/plain\r\nContent-Length: 14\r\n\r\n"
+            b"temp=98C; ok\r\n",
         ),
         (
             "10.42.0.22",
@@ -180,6 +231,8 @@ def main() -> None:
             b"User-Agent: HackermanBrowser/0.1 (Unregistered Shareware)\r\n"
             b"Content-Length: 25\r\n\r\n"
             b"status=nothing_to_see_here",
+            b"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nContent-Length: 25\r\n\r\n"
+            b"Please register shareware",
         ),
         (
             "10.42.0.14",
@@ -190,31 +243,137 @@ def main() -> None:
             b"Host: toaster.local\r\n"
             b"User-Agent: SmartToaster OS 1.0\r\n"
             b"X-Private-Key-Draft: 4\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 17\r\n\r\n"
+            b"tls_private_key=4",
         ),
+        (
+            "10.42.0.25",
+            "10.42.0.80",
+            51233,
+            80,
+            b"GET /motion/keyboard-nap HTTP/1.1\r\n"
+            b"Host: petcam.local\r\n"
+            b"User-Agent: AriaCatCollar/1.2\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 29\r\n\r\n"
+            b"cat=Aria; status=on_keyboard\n",
+        ),
+        (
+            "10.42.0.31",
+            "10.42.0.80",
+            51241,
+            80,
+            b"POST /patrol/living-room HTTP/1.1\r\n"
+            b"Host: roomba.local\r\n"
+            b"User-Agent: Roomba-SOC-Agent/3.1\r\n"
+            b"Content-Length: 23\r\n\r\n"
+            b"alert=chew_toy_detected",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 12\r\n\r\n"
+            b"severity=LOW",
+        ),
+        (
+            "10.42.0.29",
+            "10.42.0.80",
+            51250,
+            80,
+            b"GET /metrics/brrr HTTP/1.1\r\n"
+            b"Host: icebath.local\r\n"
+            b"User-Agent: ColdPlungeMonitor/2.0\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 21\r\n\r\n"
+            b"water_temp_f=44; calm",
+        ),
+        (
+            "10.42.0.14",
+            "10.42.0.80",
+            51262,
+            80,
+            b"GET /admin/keys/fake HTTP/1.1\r\n"
+            b"Host: toaster.local\r\n"
+            b"User-Agent: SmartToaster OS 1.0\r\n\r\n",
+            b"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 24\r\n\r\n"
+            b"Nice try checking HTTP\r\n",
+        ),
+    ]
+
+    syslog_messages = [
+        ("10.42.0.14", b"<14>Nov 28 18:30:01 toaster: toast cycle 42 complete"),
+        ("10.42.0.18", b"<14>Nov 28 18:30:02 fridge: ice dispenser telemetry nominal"),
+        ("10.42.0.25", b"<13>Nov 28 18:30:03 petcam: Leo inspecting cardboard box"),
+        ("10.42.0.31", b"<14>Nov 28 18:30:04 roomba: Teddy barked at vacuum again"),
+        ("10.42.0.29", b"<14>Nov 28 18:30:05 icebath: ambient chill verified"),
+        ("10.42.0.22", b"<12>Nov 28 18:30:06 hackerman: shareware trial expires in -400 days"),
+        ("10.42.0.14", b"<14>Nov 28 18:30:07 toaster: upgrading firmware over telnet (jk)"),
+        ("10.42.0.21", b"<14>Nov 28 18:30:08 kettle: masala chai steep timer done"),
     ]
 
     frames: list[tuple[float, bytes]] = []
     ident = 1000
-    for idx, (sip, dip, sport, dport, http_bytes) in enumerate(http_decoys):
-        ident += 1
-        tcp = build_tcp_segment(sip, dip, sport, dport, 1000 + idx * 100, 1, 0x18, http_bytes)
-        ip = build_ipv4_packet(sip, dip, 6, ident, tcp)
-        frames.append((base_ts + idx * 0.45, build_ethernet_frame(src_mac, dst_mac, 0x0800, ip)))
+    ts_offset = 0.0
 
+    def add_ip_packet(src_ip: str, dst_ip: str, proto: int, l4_bytes: bytes, reverse: bool = False) -> None:
+        nonlocal ident, ts_offset
+        ident += 1
+        ts_offset += 0.14
+        ip = build_ipv4_packet(src_ip, dst_ip, proto, ident, l4_bytes)
+        smac, dmac = (router_mac, client_mac) if reverse else (client_mac, router_mac)
+        frames.append((base_ts + ts_offset, build_ethernet_frame(smac, dmac, 0x0800, ip)))
+
+    # First half of decoy traffic (DNS + HTTP + UDP syslog).
+    for idx in range(len(dns_decoys)):
+        sip, dip, domain = dns_decoys[idx]
+        dns = build_dns_query(0x4100 + idx, domain)
+        udp = build_udp_datagram(sip, dip, 54000 + idx, 53, dns)
+        add_ip_packet(sip, dip, 17, udp)
+
+        if idx < len(http_exchanges) // 2:
+            hsip, hdip, sport, dport, req, resp = http_exchanges[idx]
+            add_ip_packet(hsip, hdip, 6, build_tcp_segment(hsip, hdip, sport, dport, 1000, 1, 0x18, req))
+            add_ip_packet(
+                hdip,
+                hsip,
+                6,
+                build_tcp_segment(hdip, hsip, dport, sport, 5000, 1000 + len(req), 0x18, resp),
+                reverse=True,
+            )
+
+        if idx < len(syslog_messages) // 2:
+            lsip, msg = syslog_messages[idx]
+            add_ip_packet(lsip, "10.42.0.5", 17, build_udp_datagram(lsip, "10.42.0.5", 49100 + idx, 514, msg))
+
+    # Real Stage 0 ICMP Exfiltration Beacon & Echo Reply right in the middle of the capture.
     exfil_payload = (
         f"EXFIL_BEACON :: CASE_URL={case_url} :: ACCESS_KEY={k1} :: "
         f"NOTE=Good eye, Kuntal. Open CASE_URL and submit ACCESS_KEY."
     ).encode("ascii")
+    add_ip_packet("10.42.0.10", "10.42.0.99", 1, build_icmp_echo(8, 0x1337, 1, exfil_payload))
+    add_ip_packet(
+        "10.42.0.99",
+        "10.42.0.10",
+        1,
+        build_icmp_echo(0, 0x1337, 1, b"ACK_EXFIL_RECEIVED // KUNTAL_SOC_CASE_OPEN"),
+        reverse=True,
+    )
 
-    ident += 1
-    icmp_req = build_icmp_echo(8, 0x1337, 1, exfil_payload)
-    ip_req = build_ipv4_packet("10.42.0.10", "10.42.0.99", 1, ident, icmp_req)
-    frames.append((base_ts + 2.15, build_ethernet_frame(src_mac, dst_mac, 0x0800, ip_req)))
+    # Second half of decoy traffic.
+    for idx in range(len(http_exchanges) // 2, len(http_exchanges)):
+        hsip, hdip, sport, dport, req, resp = http_exchanges[idx]
+        add_ip_packet(hsip, hdip, 6, build_tcp_segment(hsip, hdip, sport, dport, 2000, 1, 0x18, req))
+        add_ip_packet(
+            hdip,
+            hsip,
+            6,
+            build_tcp_segment(hdip, hsip, dport, sport, 6000, 2000 + len(req), 0x18, resp),
+            reverse=True,
+        )
 
-    ident += 1
-    icmp_rep = build_icmp_echo(0, 0x1337, 1, b"ACK_EXFIL_RECEIVED // KUNTAL_SOC_CASE_OPEN")
-    ip_rep = build_ipv4_packet("10.42.0.99", "10.42.0.10", 1, ident, icmp_rep)
-    frames.append((base_ts + 2.20, build_ethernet_frame(dst_mac, src_mac, 0x0800, ip_rep)))
+    for idx in range(len(syslog_messages) // 2, len(syslog_messages)):
+        lsip, msg = syslog_messages[idx]
+        add_ip_packet(lsip, "10.42.0.5", 17, build_udp_datagram(lsip, "10.42.0.5", 49200 + idx, 514, msg))
+
+    # Extra UDP telemetry chatter on port 9999.
+    for idx in range(8):
+        sip = f"10.42.0.{14 + idx}"
+        msg = f"telemetry_heartbeat seq={idx} device=iot_{idx} status=ok".encode("ascii")
+        add_ip_packet(sip, "10.42.0.255", 17, build_udp_datagram(sip, "10.42.0.255", 60000 + idx, 9999, msg))
 
     pcap_path = usb_dir / "evidence.pcap"
     write_pcap(pcap_path, frames)
