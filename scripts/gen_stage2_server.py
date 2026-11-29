@@ -169,6 +169,7 @@ import hashlib
 import hmac
 import json
 import re
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -498,7 +499,62 @@ class VaultHandler(BaseHTTPRequestHandler):
         print(f"[vault-server] {{self.address_string()}} - {{format % args}}")
 
 
+DECOY_PORTS: dict[int, tuple[str, str, str]] = {{
+    8080: (
+        "GoogleHome-Cast-Proxy/3.14",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><body style='background:#0b0f14;color:#eef3f8;font-family:monospace;padding:2rem;'>"
+        "<h2>Google Home Cast Proxy // Port 8080</h2>"
+        "<p>Now playing: <em>Rain Sounds (8 Hours)</em>. Definitely NOT a birthday vault.</p>"
+        "<p>Try scanning higher ports, Kuntal.</p></body></html>",
+    ),
+    30080: (
+        "Hackerman-Pro-Shareware/1.0",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><body style='background:#0b0f14;color:#39ff14;font-family:monospace;padding:2rem;'>"
+        "<h2>Hackerman Pro v1.0 (Unregistered Shareware)</h2>"
+        "<p>Trial expired 400 days ago. Debug token:</p>"
+        "<pre style='color:#58a6ff;font-size:1.2rem;'>SGFoYSwgd3JvbmcgcG9ydC4gS2VlcCBzY2FubmluZyE=</pre>"
+        "</body></html>",
+    ),
+    31000: (
+        "SmartDoorbellOS/2.1",
+        "application/json; charset=utf-8",
+        '{{"device":"front_porch_doorbell","motion_alert":"squirrel_detected","tls_private_key":4,"vault_hosted_here":false}}',
+    ),
+}}
+
+
+def make_decoy_handler(server_banner: str, content_type: str, body: str):
+    class DecoyHandler(BaseHTTPRequestHandler):
+        server_version = server_banner
+        sys_version = ""
+
+        def do_GET(self) -> None:
+            raw = body.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, format: str, *args: object) -> None:
+            print(f"[decoy:{{server_banner}}] {{self.address_string()}} - {{format % args}}")
+
+    return DecoyHandler
+
+
 if __name__ == "__main__":
+    for dport, (banner, ctype, dbody) in DECOY_PORTS.items():
+        if dport == PORT:
+            continue
+        try:
+            srv = ThreadingHTTPServer(("0.0.0.0", dport), make_decoy_handler(banner, ctype, dbody))
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            print(f"[decoy-server] Listening on http://0.0.0.0:{{dport}} ({{banner}})")
+        except OSError as exc:
+            print(f"[decoy-server] Skipping decoy port {{dport}}: {{exc}}")
+
     print(f"[vault-server] Listening on http://0.0.0.0:{{PORT}} (serving locked vault)")
     ThreadingHTTPServer(("0.0.0.0", PORT), VaultHandler).serve_forever()
 '''
@@ -553,7 +609,8 @@ Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `README.
 
 ## Configured Target
 - **Expected LAN IP:** `{ip}`
-- **Port:** `{port}`
+- **Real Vault Port:** `{port}`
+- **Decoy Ports (for Nmap fun):** `8080` (Google Home), `30080` (Hackerman Shareware), `31000` (Smart Doorbell)
 - **Leaked Stage 2 Base64 Token:** `{k3_b64}`
 
 ## Party-Day Setup (30 Minutes Before Kickoff)

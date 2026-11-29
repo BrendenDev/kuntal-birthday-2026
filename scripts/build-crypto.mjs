@@ -230,26 +230,23 @@ function buildStagePayloads(config) {
   };
 
   const stage2 = {
-    targetIp: ip,
-    targetPort: port,
     brief:
-      `Nice catch on the RTLO spoofing! The phishing headers confirm the rogue vault server holding Ashley's gift is at ${ip}. ` +
-      `Scan the host with Nmap, locate the locked birthday vault service, and inspect its page for the attacker's sloppy Base64 debug leak.`,
-    suggestedCommand: `nmap -sV ${ip}`,
+      "Nice catch on the RTLO spoofing! The phishing headers confirm the rogue vault server holding Ashley's gift. " +
+      "Scan the host and locate any open ports on the vault service. Word is there is a sloppy Base64 debug leak.",
     tools: [
       {
         name: "Nmap Service Scan",
-        syntax: `nmap -sV -p 30000-32000 ${ip}`,
+        syntax: "nmap -sV -p 30000-32000 [ip]",
         note: "Probes non-standard high TCP ports and grabs service banners."
       },
       {
         name: "curl + base64",
-        syntax: `curl -s http://${ip}:${port} && echo "<BASE64>" | base64 -d`,
+        syntax: "curl -s http://[ip]:[port] && echo \"<BASE64>\" | base64 -d",
         note: "Fetches HTTP banner text and decodes Base64 payloads on the CLI."
       },
       {
         name: "sqlmap",
-        syntax: `sqlmap -u "http://${ip}:${port}/?id=1" --batch`,
+        syntax: "sqlmap -u \"http://[ip]:[port]/?id=1\" --batch",
         note: "Tests HTTP query parameters for automated SQL injection."
       },
       {

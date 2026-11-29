@@ -129,13 +129,8 @@ export function renderStage1(container: HTMLElement, payload: Stage1Payload): vo
 
 export function renderStage2(container: HTMLElement, payload: Stage2Payload): void {
   container.innerHTML = `
-    <h2>Stage 2: Live Network Reconnaissance (Nmap)</h2>
+    <h2>Stage 2: Live Network Reconnaissance</h2>
     <p>${escapeHtml(payload.brief)}</p>
-    <div class="callout">
-      <div><strong>Target Host:</strong> <code>${escapeHtml(payload.targetIp)}</code></div>
-      <div><strong>Suggested Command:</strong> <code>${escapeHtml(payload.suggestedCommand)}</code></div>
-    </div>
-    <p>Once Nmap finds the open port, inspect the HTTP banner served there, decode the Base64 token, and submit it below.</p>
   `;
 }
 

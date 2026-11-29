@@ -22,10 +22,7 @@ export interface Stage1Payload extends StageToolkit {
 }
 
 export interface Stage2Payload extends StageToolkit {
-  targetIp: string;
-  targetPort: number;
   brief: string;
-  suggestedCommand: string;
 }
 
 export interface TriviaQuestion {
