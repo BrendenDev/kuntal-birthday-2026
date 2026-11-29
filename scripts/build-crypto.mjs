@@ -322,9 +322,9 @@ function buildStagePayloads(config) {
         note: "Tests HTTP query parameters for automated SQL injection."
       },
       {
-        name: "curl + base64",
-        syntax: "curl -is http://[ip]:[port] && echo \"<BASE64>\" | base64 -d",
-        note: "Fetches HTTP response headers/body and decodes Base64 payloads on the CLI."
+        name: "Browser DevTools: Network Tab",
+        syntax: "F12 -> Network -> reload page -> inspect requests & response headers",
+        note: "Inspects HTTP response headers and background XHR/Fetch JSON payloads."
       }
     ]
   };
@@ -446,8 +446,7 @@ function buildStagePayloads(config) {
       '    $s1 = "Leo"',
       '    $s2 = "Aria"',
       '    $s3 = "Teddy"',
-      `    $s4 = "${config.secondPupName}"`,
-      '    $s5 = "127.0.0.1"',
+      '    $s4 = "127.0.0.1"',
       "  condition:",
       '    any of ($s*) and category == "sits on laptop"',
       "}"

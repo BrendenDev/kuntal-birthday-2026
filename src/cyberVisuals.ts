@@ -194,12 +194,12 @@ export function startStage0Waveform(canvas: HTMLCanvasElement): void {
     ctx.fillStyle = "#00e5ff";
     ctx.fillText("CAPTURE: evidence.pcap (44 PKTS)", 14, 17);
     ctx.fillStyle = "#ff3355";
-    ctx.fillText("ANOMALY: MID-CAPTURE ICMP", w - 188, 17);
+    ctx.fillText("ANOMALY: UNUSUAL BURST", w - 175, 17);
 
     ctx.fillStyle = "#7aa3a8";
-    ctx.fillText("DNS / HTTP / UDP NOISE", 14, h - 6);
+    ctx.fillText("BASELINE LAN TRAFFIC", 14, h - 6);
     ctx.fillStyle = "#ff8fa3";
-    ctx.fillText("ICMP EXFIL SPIKE", w / 2 - 48, h - 6);
+    ctx.fillText("ANOMALOUS PACKET SPIKE", w / 2 - 70, h - 6);
 
     if (!prefersReducedMotion()) {
       activeLoops.push(requestAnimationFrame(drawFrame));
@@ -221,10 +221,10 @@ export function startStage2Radar(canvas: HTMLCanvasElement): void {
   let angle = 0;
 
   const blips = [
-    { r: 0.45, a: 0.9, label: ":8080", warn: false },
-    { r: 0.68, a: 2.3, label: ":30080", warn: false },
-    { r: 0.82, a: 3.7, label: ":31000", warn: false },
-    { r: 0.58, a: 5.1, label: "VAULT", warn: true }
+    { r: 0.45, a: 0.9, label: "SVC-01", warn: false },
+    { r: 0.68, a: 2.3, label: "SVC-02", warn: false },
+    { r: 0.82, a: 3.7, label: "SVC-03", warn: false },
+    { r: 0.58, a: 5.1, label: "VAULT?", warn: true }
   ];
 
   const drawFrame = () => {
@@ -281,7 +281,7 @@ export function startStage2Radar(canvas: HTMLCanvasElement): void {
     }
 
     ctx.fillStyle = "#00e5ff";
-    ctx.fillText("SCAN RANGE: TCP 30000-32000", 12, 18);
+    ctx.fillText("TARGET SCOPE: LOCAL LAN", 12, 18);
     ctx.fillStyle = "#22ff88";
     ctx.fillText("STATUS: PROBING", w - 125, 18);
 

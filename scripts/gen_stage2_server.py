@@ -1418,6 +1418,7 @@ INDEX_HTML = r"""<!doctype html>
     document.getElementById("vault-pw").addEventListener("keydown", (ev) => {{
       if (ev.key === "Enter") unlockVault();
     }});
+    fetch("/api/status").catch(() => {{}});
   </script>
 </body>
 </html>
@@ -1471,24 +1472,26 @@ class VaultHandler(BaseHTTPRequestHandler):
             body = INDEX_HTML.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("X-Debug-Endpoint", "/debug-trace")
+            self.send_header("X-Debug-Endpoint", "/api/status")
+            self.send_header("X-Vault-Debug-Trace", K3_B64)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
             return
         if parsed.path == "/robots.txt":
-            body = b"User-agent: *\\nDisallow: /debug-trace\\nDisallow: /api/unlock\\n"
+            body = b"User-agent: *\\nDisallow: /debug-trace\\nDisallow: /api/status\\nDisallow: /api/unlock\\n"
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
             return
-        if parsed.path in ("/debug-trace", "/debug"):
+        if parsed.path in ("/api/status", "/debug-trace", "/debug"):
             payload = json.dumps(
                 {{
                     "service": "rogue-birthday-vault",
                     "port": PORT,
+                    "status": "LOCKED",
                     "debug_mode": True,
                     "warning": "TODO disable debug trace before locking Brenden's gift",
                     "leaked_stage_token_b64": K3_B64,
@@ -1497,6 +1500,7 @@ class VaultHandler(BaseHTTPRequestHandler):
             ).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("X-Vault-Debug-Trace", K3_B64)
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
