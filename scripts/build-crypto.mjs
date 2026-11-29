@@ -194,18 +194,7 @@ function buildStagePayloads(config) {
 
   const stage1 = {
     subject: "Hey friend! $500 Steam Wallet Gift Card from Gabe Newell",
-    from: "Gabe Newell <gaben@steam-rewards-legit.invalid>",
-    to: "Kuntal <kuntal@gmail.com>",
-    date: "Sat, 28 Nov 2026 18:24:11 -0700",
-    xMailer: "Hackerman Pro v1.0 (Unregistered Shareware)",
-    spoofedAttachmentDisplay: "Steam_Gift_Card_Codes_\u202ercs.exe",
-    emailBody:
-      "Hey friend,\n\n" +
-      "It's me, Gabe Newell. Wishing you a happy birthday!\n\n" +
-      "To celebrate, I wanted to send you a $500 Steam Wallet gift card.",
-    rawHeaders,
-    emlContent: rawHeaders,
-    attackerIpNote:
+    objective:
       "Triage the suspicious email as you would a real phishing report and submit the true payload filename to unlock Stage 2.",
     tools: [
       {
@@ -233,7 +222,7 @@ function buildStagePayloads(config) {
 
   const stage2 = {
     brief:
-      "Nice catch on the RTLO spoofing! The phishing headers confirm the rogue vault server holding Brenden's gift. " +
+      "Nice catch on the RTLO spoofing! The phishing headers include the rogue vault server holding Brenden's gift. " +
       "Scan the host and locate any open ports on the vault service. Word is there is a sloppy Base64 debug leak.",
     tools: [
       {
@@ -269,7 +258,7 @@ function buildStagePayloads(config) {
   const stage4 = {
     brief:
       "We intercepted three audit PDFs from the attacker's vault server (`document-a.pdf`, `document-b.pdf`, and `document-c.pdf`). " +
-      "A third-party vendor swears two of them are identical because their SHA-1 hashes match. Verify both `sha1sum` and `sha256sum` to extract the next key shard.",
+      "A third-party vendor swears two of them are identical because their SHA-1 hashes match. Inspect the files and find the discrepancy.",
     files: [
       {
         label: "Suspect File A",
@@ -307,14 +296,9 @@ function buildStagePayloads(config) {
         note: "Reads embedded XMP and PDF document metadata tags."
       },
       {
-        name: "sha1sum / sha256sum",
-        syntax: "sha1sum document-*.pdf && sha256sum document-*.pdf",
-        note: "Computes SHA-1 and SHA-256 file digests (macOS: shasum -a 1 / -a 256)."
-      },
-      {
-        name: "PowerShell Get-FileHash",
-        syntax: "Get-FileHash document-*.pdf -Algorithm SHA1; Get-FileHash document-*.pdf -Algorithm SHA256",
-        note: "Native Windows PowerShell cmdlet for comparing file hashes."
+        name: "sha1sum",
+        syntax: "sha1sum <file>",
+        note: "Computes the SHA-1 digest of a single file (PowerShell: Get-FileHash <file> -Algorithm SHA1)."
       }
     ]
   };

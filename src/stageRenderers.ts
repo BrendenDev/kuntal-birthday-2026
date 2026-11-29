@@ -59,72 +59,9 @@ export function renderStage0Body(): string {
 export function renderStage1(container: HTMLElement, payload: Stage1Payload): void {
   container.innerHTML = `
     <h2>Stage 1: Phishing Triage</h2>
-    <div class="callout">
-      <strong>Check Your Gmail Inbox:</strong> A suspicious message landed in your inbox with the subject:<br/>
-      <code>${escapeHtml(payload.subject)}</code><br/>
-      <span style="color: var(--muted); font-size: 0.95rem;">(Check Spam or Promotions if it isn't in Primary.)</span>
-    </div>
-    <div class="callout warn">
-      <strong>Objective:</strong> ${escapeHtml(payload.attackerIpNote)}
-    </div>
-    <div style="margin: 1rem 0;">
-      <button type="button" class="btn ghost" id="btn-toggle-eml-backup">
-        Email didn't arrive / caught by spam? Open SOC-archived copy
-      </button>
-    </div>
-    <div id="stage1-backup-drawer" hidden>
-      <div class="tabs">
-        <button type="button" class="btn active-tab" id="tab-rendered">Rendered Email</button>
-        <button type="button" class="btn" id="tab-raw">Raw Headers &amp; MIME</button>
-        <button type="button" class="btn" id="btn-download-eml">Download .eml</button>
-      </div>
-      <div id="view-rendered" class="email-frame">
-        <div class="email-meta">
-          <div><strong>From:</strong> ${escapeHtml(payload.from)}</div>
-          <div><strong>To:</strong> ${escapeHtml(payload.to)}</div>
-          <div><strong>Subject:</strong> ${escapeHtml(payload.subject)}</div>
-          <div><strong>Date:</strong> ${escapeHtml(payload.date)}</div>
-          <div><strong>X-Mailer:</strong> <code>${escapeHtml(payload.xMailer)}</code></div>
-        </div>
-        <p style="white-space: pre-wrap;">${escapeHtml(payload.emailBody)}</p>
-        <div class="attachment-chip">Staged Payload: <span dir="ltr">${escapeHtml(payload.spoofedAttachmentDisplay)}</span></div>
-      </div>
-      <div id="view-raw" class="code-block" hidden>${escapeHtml(payload.rawHeaders)}</div>
-    </div>
+    <p>A suspicious email landed in your Gmail inbox with the subject <code>${escapeHtml(payload.subject)}</code> (check Spam or Promotions if it is not in Primary).</p>
+    <p>${escapeHtml(payload.objective)}</p>
   `;
-
-  const backupDrawer = container.querySelector<HTMLElement>("#stage1-backup-drawer");
-  const toggleBackup = container.querySelector<HTMLButtonElement>("#btn-toggle-eml-backup");
-  toggleBackup?.addEventListener("click", () => {
-    if (!backupDrawer) return;
-    backupDrawer.hidden = !backupDrawer.hidden;
-    toggleBackup.textContent = backupDrawer.hidden
-      ? "Email didn't arrive / caught by spam? Open SOC-archived copy"
-      : "Hide SOC-archived copy";
-  });
-
-  const tabRendered = container.querySelector<HTMLButtonElement>("#tab-rendered");
-  const tabRaw = container.querySelector<HTMLButtonElement>("#tab-raw");
-  const viewRendered = container.querySelector<HTMLElement>("#view-rendered");
-  const viewRaw = container.querySelector<HTMLElement>("#view-raw");
-
-  tabRendered?.addEventListener("click", () => {
-    tabRendered.classList.add("active-tab");
-    tabRaw?.classList.remove("active-tab");
-    if (viewRendered) viewRendered.hidden = false;
-    if (viewRaw) viewRaw.hidden = true;
-  });
-
-  tabRaw?.addEventListener("click", () => {
-    tabRaw.classList.add("active-tab");
-    tabRendered?.classList.remove("active-tab");
-    if (viewRendered) viewRendered.hidden = true;
-    if (viewRaw) viewRaw.hidden = false;
-  });
-
-  container.querySelector("#btn-download-eml")?.addEventListener("click", () => {
-    downloadTextFile("gabe_newell_steam_gift_card.eml", payload.emlContent, "message/rfc822");
-  });
 }
 
 export function renderStage2(container: HTMLElement, payload: Stage2Payload): void {
@@ -253,9 +190,7 @@ export function renderStage4(
     <h2>Stage 4: Integrity Check (The SHA-1 Collision)</h2>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="file-grid">${filesHtml}</div>
-    <div class="code-block">sha1sum document-a.pdf document-b.pdf document-c.pdf
-sha256sum document-a.pdf document-b.pdf document-c.pdf</div>
-    <p>Submit the <strong>first 8 hex characters</strong> of the colliding SHA-1 digest below.</p>
+    <p>Submit the <strong>first 8 hex characters</strong> of the matching SHA-1 digest below.</p>
     ${debriefHtml}
   `;
 }

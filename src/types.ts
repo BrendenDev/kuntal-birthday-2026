@@ -10,15 +10,7 @@ export interface StageToolkit {
 
 export interface Stage1Payload extends StageToolkit {
   subject: string;
-  from: string;
-  to: string;
-  date: string;
-  xMailer: string;
-  spoofedAttachmentDisplay: string;
-  emailBody: string;
-  rawHeaders: string;
-  emlContent: string;
-  attackerIpNote: string;
+  objective: string;
 }
 
 export interface Stage2Payload extends StageToolkit {

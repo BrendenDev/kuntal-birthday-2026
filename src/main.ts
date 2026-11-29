@@ -40,29 +40,6 @@ const STAGE_TITLES = [
   "8: RECOVERY"
 ];
 
-const STAGE_0_TOOLS: ToolReference[] = [
-  {
-    name: "John the Ripper",
-    syntax: "john --wordlist=rockyou.txt evidence.pcap",
-    note: "Runs dictionary cracking against extracted OS password hashes."
-  },
-  {
-    name: "Wireshark / tshark",
-    syntax: 'tshark -r evidence.pcap -Y "icmp" -V',
-    note: "Inspects packet captures and filters by protocol or ASCII payload."
-  },
-  {
-    name: "traceroute",
-    syntax: "traceroute evidence.pcap",
-    note: "Maps layer-3 network hops to an active remote destination."
-  },
-  {
-    name: "strings",
-    syntax: "strings evidence.pcap | grep -i access_key",
-    note: "Extracts printable ASCII text directly from a capture file."
-  }
-];
-
 interface SavedAttempt {
   stage: number;
   key: string;
@@ -99,9 +76,7 @@ const state: AppState = {
   revealedToolkit: new Set(),
   stageEnteredAt: Date.now(),
   errorBanner: "",
-  terminalLines: [
-    "Family SOC IR Shell v2.6 ready. Type 'help' for shell commands or enter stage key."
-  ],
+  terminalLines: [],
   auditLog: [
     { time: nowTime(), level: "INFO", message: "SOC War Room initialized; awaiting Stage 0 ACCESS_KEY." }
   ]
@@ -161,7 +136,7 @@ async function restoreSession(bundle: EncryptedBundle): Promise<void> {
 }
 
 function getToolsForStage(stage: number): ToolReference[] {
-  if (stage === 0) return STAGE_0_TOOLS;
+  if (stage === 0) return [];
   const payload = state.unlocked.get(stage);
   if (payload && "tools" in payload && Array.isArray(payload.tools)) {
     return payload.tools;
@@ -275,12 +250,21 @@ async function attemptUnlock(
     render();
     return true;
   } catch {
-    state.errorBanner =
-      targetStage === 8
-        ? `Attribution rejected for "${rawInput}". Check their alibi and the YARA indicators!`
-        : "Decryption failed (AES-GCM auth tag mismatch). Double-check your key and try again.";
-    pushTerminal(`[ERROR] AES-GCM auth tag mismatch for Stage ${targetStage}.`);
-    pushAudit("WARN", `Failed key/attribution attempt for Stage ${targetStage}.`);
+    const hasRtloArtifact =
+      targetStage === 2 &&
+      (rawInput.toLowerCase().includes("%e2%80%ae") || rawInput.includes("\u202e"));
+    if (hasRtloArtifact) {
+      state.errorBanner = "Close. Something in that filename isn't a real character.";
+      pushTerminal("[HINT] Check for non-printing or encoded control characters in the filename.");
+      pushAudit("WARN", "Stage 2 candidate rejected: contains non-printing control sequence.");
+    } else {
+      state.errorBanner =
+        targetStage === 8
+          ? `Attribution rejected for "${rawInput}". Check their alibi and the YARA indicators!`
+          : "Decryption failed (AES-GCM auth tag mismatch). Double-check your key and try again.";
+      pushTerminal(`[ERROR] AES-GCM auth tag mismatch for Stage ${targetStage}.`);
+      pushAudit("WARN", `Failed key/attribution attempt for Stage ${targetStage}.`);
+    }
     render(true);
     return false;
   }
@@ -291,12 +275,6 @@ function handleTerminalCommand(targetStage: number, rawInput: string): void {
   if (!trimmed) return;
 
   const lower = trimmed.toLowerCase();
-  if (lower === "help" || lower === "?") {
-    pushTerminal(`soc> ${trimmed}`);
-    pushTerminal("Commands: whoami | ls | status | clear | sudo <cmd> | <stage_key>");
-    render(true);
-    return;
-  }
   if (lower === "whoami") {
     pushTerminal(`soc> ${trimmed}`);
     pushTerminal("kuntal (uid=1337, groups=soc,ir,threat-hunting,birthday_vip)");
@@ -383,7 +361,7 @@ function render(focusTerminal = false): void {
                   </div>`
                 )
                 .join("")}</div>`
-            : `<p style="margin: 0.45rem 0 0; color: var(--muted); font-size: 0.95rem;">Need a command reference? Reveal the suggested tools for this stage (watch out for decoys).</p>`
+            : ""
         }
       </div>`
       : "";
@@ -399,7 +377,7 @@ function render(focusTerminal = false): void {
         <div class="terminal-chrome">
           <span>ir-shell | target: Stage ${nextStage} (${escapeHtml(STAGE_TITLES[nextStage] ?? "")})</span>
         </div>
-        <div class="terminal-output" id="terminal-output">${terminalHistoryHtml}</div>
+        ${state.terminalLines.length > 0 ? `<div class="terminal-output" id="terminal-output">${terminalHistoryHtml}</div>` : ""}
         <div class="terminal-prompt-row">
           <label class="prompt-prefix" for="stage-key-input">kuntal@soc:~$ unlock --s${nextStage}</label>
           <input
@@ -408,7 +386,7 @@ function render(focusTerminal = false): void {
             class="key-input"
             autocomplete="off"
             spellcheck="false"
-            placeholder="enter Stage ${nextStage} key (or 'help')..."
+            placeholder="enter Stage ${nextStage} key..."
           />
           <button type="button" class="btn primary" id="btn-unlock-next">Run</button>
         </div>
@@ -581,7 +559,7 @@ function render(focusTerminal = false): void {
     state.activeStage = 0;
     state.errorBanner = "";
     state.stageEnteredAt = Date.now();
-    state.terminalLines = ["Console reset. Awaiting Stage 0 ACCESS_KEY."];
+    state.terminalLines = [];
     state.auditLog = [{ time: nowTime(), level: "INFO", message: "Incident console reset." }];
     render();
   });
