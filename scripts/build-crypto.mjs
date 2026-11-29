@@ -520,7 +520,7 @@ function buildStagePayloads(config) {
     vaultPassword,
     vaultUrl,
     giftMessage: loadGiftMessage(config),
-    photos: loadAlbumPhotos(config),
+    photos: [],
     caseSummary: [
       "Case ID: CASE-2026-KUNTAL",
       "Status: RESOLVED (Vault Password Cracked & Gift Recovered)",

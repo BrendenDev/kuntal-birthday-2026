@@ -1,4 +1,3 @@
-import { buildZipBlob, dataUrlToBytes, type ZipEntryInput } from "./zipBuilder.ts";
 import {
   highlightYaraRule,
   renderStage1ScannerSvg,
@@ -10,7 +9,6 @@ import {
   renderSuspectAvatarSvg
 } from "./cyberVisuals.ts";
 import type {
-  AlbumPhoto,
   Stage1Payload,
   Stage2Payload,
   Stage3Payload,
@@ -42,21 +40,6 @@ export function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-export function downloadBlob(filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function downloadTextFile(filename: string, content: string, mime = "text/plain"): void {
-  downloadBlob(filename, new Blob([content], { type: `${mime};charset=utf-8` }));
 }
 
 export function bindCopyButton(btn: HTMLButtonElement | null, textToCopy: string): void {
@@ -352,142 +335,10 @@ export function renderStage7(
   });
 }
 
-function buildOfflineKeepsakeHtml(
-  payload: Stage8Payload,
-  offlinePhotos: Array<{ caption: string; relPath: string }>
-): string {
-  const dataJson = JSON.stringify({
-    headline: payload.headline,
-    subtitle: payload.subtitle,
-    finaleTitle: "Happy 32nd Birthday, Kuntal & Congrats on Your Master's, Ashley!",
-    giftMessage: payload.giftMessage,
-    caseSummary: payload.caseSummary,
-    photos: offlinePhotos
-  }).replace(/<\//g, "<\\/");
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CASE-2026-KUNTAL | Birthday Case File</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #050a0d; color: #e2f7f2; font-family: "Segoe UI", system-ui, sans-serif; font-size: 20px; line-height: 1.6; padding: 2rem; }
-    .wrap { max-width: 1020px; margin: 0 auto; background: #070f13; border: 1px solid #166534; border-radius: 6px; padding: 2rem; }
-    h1 { color: #22ff88; margin: 0 0 0.35rem; font-size: 2.4rem; text-align: center; }
-    .sub { text-align: center; color: #ffb000; font-weight: 600; margin: 0 0 1.25rem; }
-    .btn { border: 1px solid #22ff88; background: #083823; color: #e2fff0; font-family: Consolas, monospace; font-weight: 600; font-size: 0.95rem; padding: 0.7rem 1.25rem; border-radius: 4px; cursor: pointer; }
-    .btn.alt { border-color: #00e5ff; background: #07333f; color: #e6fbff; }
-    .slide-box { background: #020507; border: 1px solid #15333a; border-radius: 4px; overflow: hidden; margin: 1rem 0; text-align: center; }
-    .slide-box img { width: 100%; max-height: 64vh; object-fit: contain; display: block; }
-    .slide-bar { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; background: #071016; border-top: 1px solid #15333a; font-family: Consolas, monospace; font-size: 0.9rem; }
-    .ctrl { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; align-items: center; }
-    .letter { background: #0b141c; border: 1px solid #15333a; border-left: 4px solid #ffb000; border-radius: 4px; padding: 1.5rem 1.75rem; white-space: pre-wrap; margin: 1.25rem 0; }
-    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1.25rem 0; }
-    .card { background: #0b141c; border: 1px solid #15333a; border-radius: 4px; overflow: hidden; cursor: pointer; }
-    .card img { width: 100%; height: 220px; object-fit: cover; display: block; }
-    .card div { padding: 0.75rem 0.9rem; font-size: 0.95rem; }
-    pre { background: #030709; border: 1px solid #15333a; padding: 1rem; border-radius: 4px; color: #7aa3a8; white-space: pre-wrap; font-size: 0.88rem; }
-  </style>
-</head>
-<body>
-  <main class="wrap" id="app"></main>
-  <script>
-    const DATA = ${dataJson};
-    const app = document.getElementById("app");
-    function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-    function openLB(p) {
-      const m = document.createElement("div");
-      m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.86);display:grid;place-items:center;padding:1.5rem;z-index:99;";
-      m.innerHTML = '<div style="max-width:920px;width:100%;background:#070d12;border:1px solid #22ff88;border-radius:4px;padding:1.5rem;text-align:center;">' +
-        '<img src="' + esc(p.relPath) + '" style="max-width:100%;max-height:75vh;display:block;margin:0 auto 1rem;" />' +
-        '<p>' + esc(p.caption) + '</p><button class="btn" id="x">Close</button></div>';
-      m.addEventListener("click", (e) => { if (e.target === m || e.target.id === "x") m.remove(); });
-      document.body.appendChild(m);
-    }
-    let timer = 0;
-    function showCover() {
-      clearTimeout(timer);
-      app.innerHTML = '<h1>' + esc(DATA.headline) + '</h1><p class="sub">' + esc(DATA.finaleTitle) + '</p>' +
-        '<div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin:1.5rem 0;">' +
-        '<button class="btn" id="go-show">Play Slideshow</button>' +
-        '<button class="btn alt" id="go-fin">View Letter &amp; Album</button></div>';
-      document.getElementById("go-show").onclick = () => showSlideshow();
-      document.getElementById("go-fin").onclick = () => showFinale();
-    }
-    function showSlideshow() {
-      let i = 0, playing = true;
-      app.innerHTML = '<h1>' + esc(DATA.subtitle) + '</h1><div class="slide-box"><img id="simg" /><div class="slide-bar"><span id="scap"></span><span id="scnt"></span></div></div>' +
-        '<div class="ctrl"><div style="display:flex;gap:0.5rem;"><button class="btn alt" id="prev">&larr; Prev</button><button class="btn alt" id="tog">Pause</button><button class="btn" id="next">Next &rarr;</button></div>' +
-        '<button class="btn alt" id="fin">View Letter &amp; Album</button></div>';
-      function sched() { clearTimeout(timer); if (playing) timer = setTimeout(() => step(1), 4800); }
-      function render() {
-        const p = DATA.photos[i];
-        document.getElementById("simg").src = p.relPath;
-        document.getElementById("scap").textContent = p.caption;
-        document.getElementById("scnt").textContent = (i + 1) + " / " + DATA.photos.length;
-        sched();
-      }
-      function step(d) { if (i + d >= DATA.photos.length) return showFinale(); i = Math.max(0, i + d); render(); }
-      document.getElementById("prev").onclick = () => { i = (i - 1 + DATA.photos.length) % DATA.photos.length; render(); };
-      document.getElementById("next").onclick = () => step(1);
-      document.getElementById("tog").onclick = (e) => { playing = !playing; e.target.textContent = playing ? "Pause" : "Play"; if (playing) sched(); else clearTimeout(timer); };
-      document.getElementById("fin").onclick = () => showFinale();
-      render();
-    }
-    function showFinale() {
-      clearTimeout(timer);
-      app.innerHTML = '<h1>' + esc(DATA.headline) + '</h1><p class="sub">' + esc(DATA.finaleTitle) + '</p>' +
-        '<div class="letter">' + esc(DATA.giftMessage) + '</div>' +
-        '<div style="margin-bottom:1rem;"><button class="btn alt" id="re-show">Replay Slideshow</button></div>' +
-        '<div class="gallery">' + DATA.photos.map((p, idx) => '<div class="card" data-i="' + idx + '"><img src="' + esc(p.relPath) + '" /><div>' + esc(p.caption) + '</div></div>').join("") + '</div>' +
-        '<pre>' + esc(DATA.caseSummary) + '</pre>';
-      document.getElementById("re-show").onclick = () => showSlideshow();
-      app.querySelectorAll(".card").forEach((el) => el.onclick = () => openLB(DATA.photos[Number(el.dataset.i)]));
-    }
-    showCover();
-  </script>
-</body>
-</html>`;
-}
-
-function downloadOfflineCaseZip(payload: Stage8Payload): void {
-  const enc = new TextEncoder();
-  const rootFolder = "Kuntal_Birthday_Case_File";
-  const entries: ZipEntryInput[] = [];
-  const offlinePhotos: Array<{ caption: string; relPath: string }> = [];
-
-  payload.photos.forEach((photo, idx) => {
-    const { bytes, ext } = dataUrlToBytes(photo.dataUrl);
-    const num = String(idx + 1).padStart(2, "0");
-    const relPath = `photos/slide_${num}.${ext}`;
-    entries.push({ name: `${rootFolder}/${relPath}`, data: bytes });
-    offlinePhotos.push({ caption: photo.caption, relPath });
-  });
-
-  const html = buildOfflineKeepsakeHtml(payload, offlinePhotos);
-  entries.unshift({ name: `${rootFolder}/Brenden_Letter.txt`, data: enc.encode(payload.giftMessage + "\n") });
-  entries.unshift({ name: `${rootFolder}/index.html`, data: enc.encode(html) });
-
-  downloadBlob("Kuntal_Birthday_Case_File.zip", buildZipBlob(entries));
-}
-
 export function renderStage8(
   container: HTMLElement,
-  payload: Stage8Payload,
-  onOpenLightbox: (photo: AlbumPhoto) => void
+  payload: Stage8Payload
 ): void {
-  const photosHtml = payload.photos
-    .map(
-      (photo, idx) => `
-      <div class="photo-card" data-photo-idx="${idx}" tabindex="0" role="button">
-        <img src="${photo.dataUrl}" alt="${escapeHtml(photo.caption)}" />
-        <div class="photo-caption">${escapeHtml(photo.caption)}</div>
-      </div>`
-    )
-    .join("");
-
   container.innerHTML = `
     <div class="reveal-hero">
       <h2>VAULT PASSWORD CRACKED!</h2>
@@ -499,60 +350,9 @@ export function renderStage8(
       <div class="code-block" style="font-size: 1.45rem; color: var(--success); border-color: var(--success);">${escapeHtml(payload.vaultPassword)}</div>
       <div class="tabs" style="margin-top: 1rem; margin-bottom: 0;">
         <button type="button" class="btn primary" id="btn-copy-vault-pw">Copy Vault Password</button>
-        <a class="btn success" href="${escapeHtml(payload.vaultUrl)}" target="_blank" rel="noopener noreferrer">
-          Open Dummy Server Vault (${escapeHtml(payload.vaultUrl)}) &rarr;
-        </a>
       </div>
-    </div>
-
-    <div style="margin-top: 1.25rem;">
-      <button type="button" class="btn ghost" id="btn-toggle-backup">
-        Dummy server unreachable? Open local backup copy
-      </button>
-    </div>
-
-    <div id="stage8-backup-reveal" hidden style="margin-top: 1.5rem; border-top: 2px solid var(--border); padding-top: 1.5rem;">
-      <div class="reveal-hero">
-        <h2>${escapeHtml(payload.headline)}</h2>
-        <p style="font-size: 1.5rem; margin: 0;">${escapeHtml(payload.subtitle)}</p>
-      </div>
-      <div class="gift-letter">${escapeHtml(payload.giftMessage)}</div>
-      <div class="gallery-grid">${photosHtml}</div>
-      <div class="tabs">
-        <button type="button" class="btn success" id="btn-save-case-file">Save Case File (.zip)</button>
-      </div>
-      <div class="code-block" style="margin-top: 1rem;">${escapeHtml(payload.caseSummary)}</div>
     </div>
   `;
 
   bindCopyButton(container.querySelector("#btn-copy-vault-pw"), payload.vaultPassword);
-
-  const backupPanel = container.querySelector<HTMLElement>("#stage8-backup-reveal");
-  const toggleBtn = container.querySelector<HTMLButtonElement>("#btn-toggle-backup");
-  toggleBtn?.addEventListener("click", () => {
-    if (!backupPanel) return;
-    backupPanel.hidden = !backupPanel.hidden;
-    toggleBtn.textContent = backupPanel.hidden
-      ? "Dummy server unreachable? Open local backup copy"
-      : "Hide local backup copy";
-  });
-
-  container.querySelectorAll<HTMLElement>(".photo-card").forEach((card) => {
-    const open = () => {
-      const idx = Number(card.dataset.photoIdx);
-      const photo = payload.photos[idx];
-      if (photo) onOpenLightbox(photo);
-    };
-    card.addEventListener("click", open);
-    card.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        open();
-      }
-    });
-  });
-
-  container.querySelector("#btn-save-case-file")?.addEventListener("click", () => {
-    downloadOfflineCaseZip(payload);
-  });
 }

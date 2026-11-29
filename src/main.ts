@@ -22,7 +22,6 @@ import {
   renderStage8
 } from "./stageRenderers.ts";
 import type {
-  AlbumPhoto,
   AnyStagePayload,
   Stage1Payload,
   Stage2Payload,
@@ -160,24 +159,6 @@ function highestUnlockedStage(): number {
     if (s > maxStage) maxStage = s;
   }
   return maxStage;
-}
-
-function openLightbox(photo: AlbumPhoto): void {
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  modal.innerHTML = `
-    <div class="modal-card" style="max-width: 920px; text-align: center;">
-      <img class="lightbox-img" src="${photo.dataUrl}" alt="${escapeHtml(photo.caption)}" />
-      <p>${escapeHtml(photo.caption)}</p>
-      <button type="button" class="btn primary" id="btn-close-lightbox">Close</button>
-    </div>
-  `;
-  const close = () => modal.remove();
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) close();
-  });
-  modal.querySelector("#btn-close-lightbox")?.addEventListener("click", close);
-  document.body.appendChild(modal);
 }
 
 function openHostOverrideModal(): void {
@@ -528,7 +509,7 @@ function render(focusTerminal = false): void {
         void attemptUnlock(8, suspectName, false);
       });
     } else if (s === 8 && payload) {
-      renderStage8(body, payload as Stage8Payload, openLightbox);
+      renderStage8(body, payload as Stage8Payload);
     }
   }
 
