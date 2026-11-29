@@ -38,6 +38,7 @@ host_cheat_sheet*
 cheat-sheet*
 secrets/
 private-assets/
+temp/
 .env
 .env.*
 *.key

@@ -59,6 +59,7 @@ export interface SuspectCard {
   name: string;
   role: string;
   alibi: string;
+  photoDataUrl?: string;
 }
 
 export interface Stage7Payload extends StageToolkit {

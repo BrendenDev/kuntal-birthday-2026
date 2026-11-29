@@ -144,6 +144,36 @@ function loadAlbumPhotos(config) {
   ];
 }
 
+function loadSuspectPhoto(keys) {
+  const profilesDir = path.join(ROOT_DIR, "private-assets", "profiles");
+  if (!fs.existsSync(profilesDir)) return undefined;
+
+  const supported = new Map([
+    [".jpg", "image/jpeg"],
+    [".jpeg", "image/jpeg"],
+    [".png", "image/png"],
+    [".webp", "image/webp"]
+  ]);
+
+  const files = fs.readdirSync(profilesDir).filter((name) => {
+    const ext = path.extname(name).toLowerCase();
+    return supported.has(ext) && fs.statSync(path.join(profilesDir, name)).isFile();
+  });
+
+  for (const rawKey of keys) {
+    const target = String(rawKey || "").trim().toLowerCase();
+    if (!target) continue;
+    const match = files.find((file) => path.basename(file, path.extname(file)).toLowerCase() === target);
+    if (match) {
+      const ext = path.extname(match).toLowerCase();
+      const mime = supported.get(ext);
+      const data = fs.readFileSync(path.join(profilesDir, match));
+      return `data:${mime};base64,${data.toString("base64")}`;
+    }
+  }
+  return undefined;
+}
+
 function readAssetHex(relPath) {
   const fullPath = path.join(ROOT_DIR, relPath);
   if (!fs.existsSync(fullPath)) {
@@ -369,7 +399,15 @@ function buildStagePayloads(config) {
         id: "leo",
         name: "Leo",
         role: "Feline Keyboard Occupant",
-        alibi: "Too busy napping on warm laptop keys to register a domain."
+        alibi: "Too busy napping on warm laptop keys to register a domain.",
+        photoDataUrl: loadSuspectPhoto(["leo"])
+      },
+      {
+        id: "ashley",
+        name: "Ashley",
+        role: "Chief Birthday Coordinator",
+        alibi: "Way too busy coordinating 32nd birthday plans to run a rogue C2 server.",
+        photoDataUrl: loadSuspectPhoto(["ashley"])
       },
       {
         id: "google-home",
@@ -387,7 +425,8 @@ function buildStagePayloads(config) {
         id: "insider",
         name: threatActor,
         role: "Suspiciously Quiet Insider",
-        alibi: "Insists he was just grabbing snacks when the loopback alert fired from inside the house."
+        alibi: "Insists he was just grabbing snacks when the loopback alert fired from inside the house.",
+        photoDataUrl: loadSuspectPhoto([threatActor, "vijay"])
       }
     ],
     tools: [

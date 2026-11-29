@@ -310,7 +310,11 @@ export function renderStage7(
       (s, idx) => `
       <button type="button" class="suspect-btn" data-suspect="${escapeHtml(s.name)}">
         <div class="suspect-header">
-          ${renderSuspectAvatarSvg(s.id)}
+          ${
+            s.photoDataUrl
+              ? `<img class="suspect-photo" src="${s.photoDataUrl}" alt="${escapeHtml(s.name)}" />`
+              : renderSuspectAvatarSvg(s.id)
+          }
           <div>
             <div class="dossier-tag">SUSPECT #0${idx + 1}</div>
             <div class="suspect-name">${escapeHtml(s.name)}</div>

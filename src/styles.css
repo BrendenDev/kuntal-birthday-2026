@@ -675,10 +675,18 @@ body.theme-gamenight .card h2 {
   margin-bottom: 0.5rem;
 }
 
-.suspect-avatar {
-  width: 48px;
-  height: 48px;
+.suspect-avatar,
+.suspect-photo {
+  width: 84px;
+  height: 84px;
+  border-radius: 4px;
   flex-shrink: 0;
+}
+
+.suspect-photo {
+  object-fit: cover;
+  border: 1px solid var(--accent);
+  background: #04080b;
 }
 
 /* Callouts & Evidence Cards */
@@ -901,10 +909,16 @@ body.theme-gamenight .btn.selected-no {
 }
 
 /* Grids & Suspect Dossier */
-.file-grid,
-.suspect-grid {
+.file-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.9rem;
+  margin: 1.2rem 0;
+}
+
+.suspect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 0.9rem;
   margin: 1.2rem 0;
 }
