@@ -222,54 +222,93 @@ INDEX_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ROGUE VAULT // PORT {port}</title>
+  <title>ROGUE C2 LOCKER // PORT {port}</title>
   <style>
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
       min-height: 100vh;
-      background: radial-gradient(circle at top, #131d2b 0%, #090d12 65%);
+      background-color: #0b0406;
+      background-image:
+        linear-gradient(rgba(248, 81, 73, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(248, 81, 73, 0.05) 1px, transparent 1px),
+        radial-gradient(circle at top, #250b10 0%, #090406 65%);
+      background-size: 34px 34px, 34px 34px, 100% 100%;
       color: #eef3f8;
       font-family: "Segoe UI", system-ui, sans-serif;
       font-size: 20px;
       line-height: 1.55;
       padding: 2rem;
+      transition: background 0.6s ease;
     }}
-    code, pre {{ font-family: Consolas, "Courier New", monospace; }}
+    code, pre {{ font-family: "Cascadia Code", Consolas, "Courier New", monospace; }}
     .wrap {{ max-width: 1040px; margin: 0 auto; }}
+    .status-strip {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      background: #17080b;
+      border: 1px solid #f85149;
+      border-radius: 12px;
+      padding: 0.75rem 1.25rem;
+      margin-bottom: 1.25rem;
+      font-family: Consolas, monospace;
+      font-size: 0.9rem;
+      color: #ffb3ad;
+    }}
+    .status-strip.unlocked {{
+      background: #0b1b13;
+      border-color: #34d399;
+      color: #6ee7b7;
+    }}
+    .pulse-red {{
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      background: #f85149;
+      box-shadow: 0 0 10px #f85149;
+      margin-right: 0.5rem;
+    }}
     .box {{
       border: 2px solid #f85149;
       border-radius: 16px;
       padding: 2rem;
-      background: #121923;
-      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
+      background: #13080b;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+      transition: background-color 0.55s ease, border-color 0.55s ease;
     }}
-    .box.unlocked {{ border-color: #3fb950; }}
-    .banner {{ color: #39ff14; font-size: 0.95rem; overflow-x: auto; margin-top: 0; }}
+    .box.unlocked {{
+      border-color: #34d399;
+      background: #0d141f;
+    }}
+    .banner {{ color: #ff7b72; font-size: 0.95rem; overflow-x: auto; margin-top: 0; }}
     .token-box {{
-      background: #070b10;
-      border: 1px dashed #58a6ff;
-      color: #58a6ff;
+      background: #070305;
+      border: 1px dashed #38bdf8;
+      color: #38bdf8;
       padding: 1rem 1.25rem;
       border-radius: 10px;
-      font-size: 1.25rem;
+      font-size: 1.22rem;
       word-break: break-all;
-      margin: 0.75rem 0 1.5rem;
+      margin: 0.75rem 0 1.35rem;
     }}
     .unlock-row {{ display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }}
     input[type="text"], input[type="password"] {{
       flex: 1 1 320px;
-      background: #070b10;
+      background: #070305;
       color: #eef3f8;
-      border: 2px solid #2a3647;
+      border: 2px solid #4c1d24;
       border-radius: 10px;
       padding: 0.85rem 1rem;
       font-family: Consolas, monospace;
       font-size: 1.1rem;
     }}
     button {{
-      border: 1px solid #388bfd;
-      background: #1f6feb;
+      border: 1px solid #f87171;
+      background: #b91c1c;
       color: #ffffff;
       font-weight: 700;
       font-size: 1.05rem;
@@ -277,7 +316,7 @@ INDEX_HTML = r"""<!doctype html>
       border-radius: 10px;
       cursor: pointer;
     }}
-    button.success {{ background: #238636; border-color: #2ea043; }}
+    button.success {{ background: #15803d; border-color: #34d399; }}
     .alert {{
       margin-top: 1rem;
       padding: 0.9rem 1.1rem;
@@ -287,8 +326,8 @@ INDEX_HTML = r"""<!doctype html>
       color: #ffb3ad;
     }}
     .letter {{
-      background: #141e2a;
-      border: 1px solid rgba(242, 204, 96, 0.5);
+      background: #111b27;
+      border: 1px solid rgba(251, 191, 36, 0.5);
       border-radius: 14px;
       padding: 1.75rem 2rem;
       white-space: pre-wrap;
@@ -303,8 +342,8 @@ INDEX_HTML = r"""<!doctype html>
       margin: 1.5rem 0;
     }}
     .photo-card {{
-      background: #182230;
-      border: 1px solid #2a3647;
+      background: #131d2c;
+      border: 1px solid #233247;
       border-radius: 12px;
       overflow: hidden;
       cursor: pointer;
@@ -312,11 +351,11 @@ INDEX_HTML = r"""<!doctype html>
     .photo-card img {{ width: 100%; height: 230px; object-fit: cover; display: block; }}
     .photo-caption {{ padding: 0.85rem 1rem; font-size: 1rem; }}
     .summary {{
-      background: #070b10;
-      border: 1px solid #2a3647;
+      background: #060a10;
+      border: 1px solid #233247;
       border-radius: 10px;
       padding: 1rem 1.25rem;
-      color: #9fb0c4;
+      color: #93a7be;
       white-space: pre-wrap;
       font-size: 0.95rem;
     }}
@@ -324,6 +363,10 @@ INDEX_HTML = r"""<!doctype html>
 </head>
 <body>
   <main class="wrap">
+    <div class="status-strip" id="c2-strip">
+      <span><span class="pulse-red"></span>ROGUE C2 LOCKER // STAGING NODE : {port}</span>
+      <span>CRYPTO: PBKDF2-SHA256 + HMAC</span>
+    </div>
     <section class="box" id="vault-box">
       <div id="locked-view">
 <pre class="banner">
@@ -332,26 +375,23 @@ INDEX_HTML = r"""<!doctype html>
 | |_| | / _ \\| |   | ' /|  _| | |_) | |\\/| | / _ \\ |  \\| |
 |  _  |/ ___ \\ |___| . \\| |___|  _ <| |  | |/ ___ \\| |\\  |
 |_| |_/_/   \\_\\____|_|\\_\\_____|_| \\_\\_|  |_/_/   \\_\\_| \\_|
-      STOLEN BIRTHDAY GIFT VAULT // PORT {port}
+      EXFILTRATED BIRTHDAY GIFT LOCKER // PORT {port}
 </pre>
-        <h1 style="color:#ff7b72; margin-bottom:0.4rem;">STATUS: LOCKED — Brenden's Birthday Gift Archive</h1>
-        <p style="color:#9fb0c4; margin-top:0;">
-          The stolen photo album and birthday message are encrypted inside <code>vault.enc.json</code> on this server.
+        <h1 style="color:#ff7b72; margin-bottom:0.4rem;">STATUS: LOCKED &mdash; Brenden's Birthday Gift Archive</h1>
+        <p style="color:#d6b4b8; margin-top:0;">
+          The stolen gift archive and birthday message are sealed inside <code>vault.enc.json</code>.
         </p>
 
-        <div style="border-top:1px solid #2a3647; padding-top:1rem; margin-top:1.25rem;">
-          <strong>[SLOPPY ATTACKER DEBUG LEAK // NEXT_STAGE_BLOB (Base64)]:</strong>
+        <div style="border-top:1px solid #4c1d24; padding-top:1rem; margin-top:1.25rem;">
+          <strong>[DEBUG_TRACE] SLOPPY ATTACKER BASE64 LEAK:</strong>
           <div class="token-box" id="stage3-b64">{k3_b64}</div>
-          <p style="color:#9fb0c4; font-size:0.95rem; margin-top:-0.75rem;">
-            (Stage 2) Decode the Base64 token above and feed it into your SOC Incident Console to keep cracking the vault password.
-          </p>
         </div>
 
-        <div style="border-top:1px solid #2a3647; padding-top:1.25rem; margin-top:1.25rem;">
-          <label for="vault-pw"><strong>(Stage 8) Enter Cracked Vault Master Password to Unlock Gift:</strong></label>
+        <div style="border-top:1px solid #4c1d24; padding-top:1.25rem; margin-top:1.25rem;">
+          <label for="vault-pw"><strong>locker@rogue-node:~$ unlock --password</strong></label>
           <div class="unlock-row">
-            <input id="vault-pw" type="text" autocomplete="off" spellcheck="false" placeholder="Enter cracked vault password..." />
-            <button id="unlock-btn" type="button">Unlock Vault</button>
+            <input id="vault-pw" type="text" autocomplete="off" spellcheck="false" placeholder="Enter cracked vault master password..." />
+            <button id="unlock-btn" type="button">Decrypt Vault</button>
           </div>
           <div id="vault-error" class="alert" hidden></div>
         </div>
@@ -430,6 +470,11 @@ INDEX_HTML = r"""<!doctype html>
         return;
       }}
       const vault = data.vault;
+      const strip = document.getElementById("c2-strip");
+      if (strip) {{
+        strip.classList.add("unlocked");
+        strip.innerHTML = `<span>LOCKER DECRYPTED // PORT {port}</span><span>STATUS: INCIDENT CLOSED</span>`;
+      }}
       document.getElementById("vault-box").classList.add("unlocked");
       document.getElementById("locked-view").hidden = true;
       const unlocked = document.getElementById("unlocked-view");

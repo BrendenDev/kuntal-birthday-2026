@@ -254,10 +254,10 @@ def main() -> None:
             b"POST /nvr/motion/living-room HTTP/1.1\r\n"
             b"Host: cam-nvr.local\r\n"
             b"User-Agent: HomeSecCam/4.0 (LivingRoom-Cam)\r\n"
-            b"Content-Length: 29\r\n\r\n"
-            b"subject=Aria&zone=laptop_keys",
-            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 29\r\n\r\n"
-            b"cat=Aria; status=on_keyboard\n",
+            b"Content-Length: 28\r\n\r\n"
+            b"subject=Leo&zone=laptop_keys",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 28\r\n\r\n"
+            b"cat=Leo; status=on_keyboard\n",
         ),
         (
             "10.42.0.31",
@@ -299,7 +299,7 @@ def main() -> None:
     syslog_messages = [
         ("10.42.0.14", b"<14>Nov 28 18:30:01 google-home: cast audio idle in living room"),
         ("10.42.0.18", b"<14>Nov 28 18:30:02 doorbell: porch snapshot uploaded; no package thief"),
-        ("10.42.0.25", b"<13>Nov 28 18:30:03 livingroom-cam: Leo inspecting cardboard box"),
+        ("10.42.0.25", b"<13>Nov 28 18:30:03 livingroom-cam: Aria inspecting cardboard box"),
         ("10.42.0.31", b"<14>Nov 28 18:30:04 backyard-cam: Teddy barked at squirrel again"),
         ("10.42.0.21", b"<14>Nov 28 18:30:05 driveway-cam: infrared night mode enabled"),
         ("10.42.0.22", b"<12>Nov 28 18:30:06 hackerman: shareware trial expires in -400 days"),

@@ -69,6 +69,12 @@ interface SavedAttempt {
   isOverride: boolean;
 }
 
+interface AuditEntry {
+  time: string;
+  level: "INFO" | "OK" | "WARN" | "ALERT";
+  message: string;
+}
+
 interface AppState {
   bundle: EncryptedBundle | null;
   unlocked: Map<number, AnyStagePayload>;
@@ -77,6 +83,12 @@ interface AppState {
   revealedToolkit: Set<number>;
   stageEnteredAt: number;
   errorBanner: string;
+  terminalLines: string[];
+  auditLog: AuditEntry[];
+}
+
+function nowTime(): string {
+  return new Date().toTimeString().slice(0, 8);
 }
 
 const state: AppState = {
@@ -86,8 +98,28 @@ const state: AppState = {
   activeStage: 0,
   revealedToolkit: new Set(),
   stageEnteredAt: Date.now(),
-  errorBanner: ""
+  errorBanner: "",
+  terminalLines: [
+    "Family SOC IR Shell v2.6 ready. Type 'help' for shell commands or enter stage key."
+  ],
+  auditLog: [
+    { time: nowTime(), level: "INFO", message: "SOC War Room initialized; awaiting Stage 0 ACCESS_KEY." }
+  ]
 };
+
+function pushAudit(level: AuditEntry["level"], message: string): void {
+  state.auditLog.push({ time: nowTime(), level, message });
+  if (state.auditLog.length > 24) {
+    state.auditLog.shift();
+  }
+}
+
+function pushTerminal(line: string): void {
+  state.terminalLines.push(line);
+  if (state.terminalLines.length > 8) {
+    state.terminalLines.shift();
+  }
+}
 
 function saveAttempt(attempt: SavedAttempt): void {
   state.attempts.set(attempt.stage, attempt);
@@ -119,6 +151,9 @@ async function restoreSession(bundle: EncryptedBundle): Promise<void> {
       } catch {
         break;
       }
+    }
+    if (state.unlocked.size > 0) {
+      pushAudit("OK", `Restored ${state.unlocked.size} cleared stage(s) from session.`);
     }
   } catch {
     // Ignore corrupted session data.
@@ -213,7 +248,10 @@ async function attemptUnlock(
   if (!state.bundle) return false;
   if (isAdminBypassBait(rawInput)) {
     state.errorBanner = IDS_ALERT_MESSAGE;
-    render();
+    pushTerminal(`soc> ${rawInput}`);
+    pushTerminal("[IDS ALERT] Attempted admin bypass blocked by SOC sensor.");
+    pushAudit("ALERT", "IDS triggered: admin_bypass_token ('kuntal_is_cheating') submitted.");
+    render(true);
     return false;
   }
 
@@ -227,6 +265,13 @@ async function attemptUnlock(
     state.stageEnteredAt = Date.now();
     state.errorBanner = "";
     saveAttempt({ stage: targetStage, key: rawInput, isOverride });
+    pushTerminal(`[PBKDF2-SHA256] 150,000 rounds -> [AES-256-GCM] Stage ${targetStage} unlocked.`);
+    pushAudit(
+      "OK",
+      `Stage ${targetStage} (${STAGE_TITLES[targetStage] ?? targetStage}) decrypted${
+        isOverride ? " via Host Override" : ""
+      }.`
+    );
     render();
     return true;
   } catch {
@@ -234,14 +279,66 @@ async function attemptUnlock(
       targetStage === 8
         ? `Attribution rejected for "${rawInput}". Check their alibi and the YARA indicators!`
         : "Decryption failed (AES-GCM auth tag mismatch). Double-check your key and try again.";
-    render();
+    pushTerminal(`[ERROR] AES-GCM auth tag mismatch for Stage ${targetStage}.`);
+    pushAudit("WARN", `Failed key/attribution attempt for Stage ${targetStage}.`);
+    render(true);
     return false;
   }
 }
 
-function render(): void {
+function handleTerminalCommand(targetStage: number, rawInput: string): void {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return;
+
+  const lower = trimmed.toLowerCase();
+  if (lower === "help" || lower === "?") {
+    pushTerminal(`soc> ${trimmed}`);
+    pushTerminal("Commands: whoami | ls | status | clear | sudo <cmd> | <stage_key>");
+    render(true);
+    return;
+  }
+  if (lower === "whoami") {
+    pushTerminal(`soc> ${trimmed}`);
+    pushTerminal("kuntal (uid=1337, groups=soc,ir,threat-hunting,birthday_vip)");
+    pushAudit("INFO", "Shell query: whoami");
+    render(true);
+    return;
+  }
+  if (lower === "ls" || lower === "ls -la") {
+    pushTerminal(`soc> ${trimmed}`);
+    pushTerminal("stages.enc.json   robots.txt   DO_NOT_CHEAT.txt");
+    render(true);
+    return;
+  }
+  if (lower === "status") {
+    pushTerminal(`soc> ${trimmed}`);
+    pushTerminal(`Active: ${STAGE_TITLES[state.activeStage]} | Cleared: ${state.unlocked.size}/8 stages`);
+    render(true);
+    return;
+  }
+  if (lower === "clear") {
+    state.terminalLines = [];
+    render(true);
+    return;
+  }
+  if (lower === "sudo" || lower.startsWith("sudo ")) {
+    pushTerminal(`soc> ${trimmed}`);
+    pushTerminal("kuntal is not in the sudoers file. This incident has been reported to Leo.");
+    pushAudit("WARN", "Unauthorized sudo attempt logged; Leo notified.");
+    render(true);
+    return;
+  }
+
+  pushTerminal(`soc> decrypt --stage ${targetStage} --key ****`);
+  void attemptUnlock(targetStage, rawInput, false);
+}
+
+function render(focusTerminal = false): void {
   const app = document.querySelector<HTMLElement>("#app");
   if (!app) return;
+
+  const isGameNight = state.activeStage === 3;
+  document.body.classList.toggle("theme-gamenight", isGameNight);
 
   const isClosed = state.unlocked.has(8);
   const nextStage = state.activeStage + 1;
@@ -253,9 +350,10 @@ function render(): void {
     const classes = ["step-pill", unlocked ? "unlocked" : "", active ? "active" : ""]
       .filter(Boolean)
       .join(" ");
+    const tag = active ? "RUN" : unlocked ? "OK" : "LOCK";
     return `<button type="button" class="${classes}" data-jump-stage="${idx}" ${
       unlocked ? "" : "disabled"
-    }>${escapeHtml(title)}</button>`;
+    }><span>${escapeHtml(title)}</span><span class="step-state">[${tag}]</span></button>`;
   }).join("");
 
   const errorHtml = state.errorBanner
@@ -290,57 +388,109 @@ function render(): void {
       </div>`
       : "";
 
+  const terminalHistoryHtml = state.terminalLines
+    .map((line) => `<div>${escapeHtml(line)}</div>`)
+    .join("");
+
   const unlockPromptHtml =
     canUnlockNext && state.activeStage !== 3 && state.activeStage !== 7
       ? `
-      <div class="unlock-panel">
-        <label for="stage-key-input"><strong>Submit Key to Decrypt Stage ${nextStage}:</strong></label>
-        <div class="unlock-row">
+      <div class="soc-terminal">
+        <div class="terminal-chrome">
+          <div class="terminal-dots"><span></span><span></span><span></span></div>
+          <span>ir-shell &mdash; target: Stage ${nextStage} (${escapeHtml(STAGE_TITLES[nextStage] ?? "")})</span>
+        </div>
+        <div class="terminal-output" id="terminal-output">${terminalHistoryHtml}</div>
+        <div class="terminal-prompt-row">
+          <label class="prompt-prefix" for="stage-key-input">kuntal@family-soc:~$ unlock --s${nextStage}</label>
           <input
             id="stage-key-input"
             type="text"
             class="key-input"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Enter Stage ${nextStage} unlock key..."
+            placeholder="enter Stage ${nextStage} key (or 'help')..."
           />
-          <button type="button" class="btn primary" id="btn-unlock-next">Decrypt Stage ${nextStage}</button>
+          <button type="button" class="btn primary" id="btn-unlock-next">Execute</button>
         </div>
       </div>`
       : state.activeStage < 8 && state.activeStage !== 3 && state.unlocked.has(nextStage)
         ? `
         <div class="unlock-panel">
-          <button type="button" class="btn success" id="btn-goto-next">Proceed to Stage ${nextStage} &rarr;</button>
+          <button type="button" class="btn success" id="btn-goto-next">Proceed to ${escapeHtml(STAGE_TITLES[nextStage] ?? `Stage ${nextStage}`)} &rarr;</button>
         </div>`
         : "";
 
+  const auditHtml = state.auditLog
+    .slice(-5)
+    .map(
+      (entry) =>
+        `<div><span>[${escapeHtml(entry.time)}]</span> <span class="audit-tag ${entry.level}">${entry.level}</span> ${escapeHtml(entry.message)}</div>`
+    )
+    .join("");
+
+  const severityLabel = isClosed
+    ? "INCIDENT CLOSED"
+    : isGameNight
+      ? "GAME NIGHT PAUSE"
+      : "SEVERITY: CRITICAL";
+  const severityClass = isClosed ? "closed" : "critical";
+
   app.innerHTML = `
     <div class="shell">
-      <header class="topbar">
-        <h1 class="brand-title">SOC Incident Console &mdash; CASE-2026-KUNTAL</h1>
-        <div class="brand-meta">
-          <span class="badge ${isClosed ? "closed" : ""}">${isClosed ? "INCIDENT CLOSED" : "ACTIVE INCIDENT"}</span>
+      <header class="soc-header">
+        <div class="brand-cluster">
+          <span class="led-dot ${isClosed ? "closed" : ""}" aria-hidden="true"></span>
+          <div>
+            <h1 class="brand-title">SOC Incident Console</h1>
+            <div class="brand-sub">CASE-2026-KUNTAL // IR WORKBENCH</div>
+          </div>
+        </div>
+        <div class="telemetry-pills">
+          <span class="badge ${severityClass}">${severityLabel}</span>
+          <span class="badge">${state.unlocked.size}/8 CLEARED</span>
           <span class="badge" id="stage-timer">Stage ${state.activeStage}</span>
+          <span class="badge" id="live-clock">${nowTime()}</span>
         </div>
       </header>
-      <nav class="progress-strip" aria-label="Incident stages">${pillsHtml}</nav>
-      ${errorHtml}
-      <main class="card">
-        <div id="stage-body"></div>
-        ${unlockPromptHtml}
-        ${toolkitHtml}
-      </main>
-      <footer class="footer-bar">
-        <span>Real client-side PBKDF2 + AES-256-GCM stage chaining</span>
-        <div style="display:flex;gap:0.5rem;">
-          ${
-            state.activeStage < 8 && !state.unlocked.has(nextStage)
-              ? `<button type="button" class="btn ghost" id="btn-host-override">Host Override</button>`
-              : ""
-          }
-          <button type="button" class="btn ghost" id="btn-reset-case">Reset Console</button>
+
+      <div class="soc-workspace">
+        <aside class="playbook-rail">
+          <h2 class="rail-title">IR Playbook</h2>
+          <nav class="progress-strip" aria-label="Incident stages">${pillsHtml}</nav>
+          <div class="rail-crypto-card">
+            <div><strong>CHAIN:</strong> PBKDF2-SHA256 (150k)</div>
+            <div><strong>CIPHER:</strong> AES-256-GCM</div>
+            <div><strong>CONTEXT:</strong> Client-side WebCrypto</div>
+          </div>
+        </aside>
+
+        <div class="soc-main">
+          ${errorHtml}
+          <main class="card">
+            <div id="stage-body"></div>
+            ${unlockPromptHtml}
+            ${toolkitHtml}
+          </main>
+
+          <section class="audit-log" aria-label="SOC event audit log">
+            <div class="audit-title">Live SOC Audit Stream</div>
+            <div class="audit-lines">${auditHtml}</div>
+          </section>
+
+          <footer class="footer-bar">
+            <span>Zero plaintext keys in bundle // TV-cast optimized</span>
+            <div style="display:flex;gap:0.5rem;">
+              ${
+                state.activeStage < 8 && !state.unlocked.has(nextStage)
+                  ? `<button type="button" class="btn ghost" id="btn-host-override">Host Override</button>`
+                  : ""
+              }
+              <button type="button" class="btn ghost" id="btn-reset-case">Reset Console</button>
+            </div>
+          </footer>
         </div>
-      </footer>
+      </div>
     </div>
   `;
 
@@ -400,13 +550,20 @@ function render(): void {
   const keyInput = app.querySelector<HTMLInputElement>("#stage-key-input");
   const unlockBtn = app.querySelector<HTMLButtonElement>("#btn-unlock-next");
   const submitNext = () => {
-    const val = keyInput?.value ?? "";
-    void attemptUnlock(nextStage, val, false);
+    handleTerminalCommand(nextStage, keyInput?.value ?? "");
   };
   unlockBtn?.addEventListener("click", submitNext);
   keyInput?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") submitNext();
   });
+  if (focusTerminal && keyInput) {
+    keyInput.focus();
+  }
+
+  const termOut = app.querySelector<HTMLElement>("#terminal-output");
+  if (termOut) {
+    termOut.scrollTop = termOut.scrollHeight;
+  }
 
   app.querySelector("#btn-goto-next")?.addEventListener("click", () => {
     state.activeStage = nextStage;
@@ -433,6 +590,8 @@ function render(): void {
     state.activeStage = 0;
     state.errorBanner = "";
     state.stageEnteredAt = Date.now();
+    state.terminalLines = ["Console reset. Awaiting Stage 0 ACCESS_KEY."];
+    state.auditLog = [{ time: nowTime(), level: "INFO", message: "Incident console reset." }];
     render();
   });
 }
@@ -452,9 +611,14 @@ async function boot(): Promise<void> {
       err instanceof Error
         ? `Failed to initialize encrypted case bundle: ${err.message}`
         : "Failed to initialize encrypted case bundle.";
+    pushAudit("ALERT", state.errorBanner);
   }
 
   setInterval(() => {
+    const clockEl = document.querySelector("#live-clock");
+    if (clockEl) {
+      clockEl.textContent = nowTime();
+    }
     const s = state.activeStage;
     if (s >= 8 || state.unlocked.has(s + 1)) return;
     const elapsedSec = Math.floor((Date.now() - state.stageEnteredAt) / 1000);

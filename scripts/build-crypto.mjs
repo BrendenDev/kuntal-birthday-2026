@@ -372,8 +372,8 @@ function buildStagePayloads(config) {
       '    description = "Detects suspicious keyboard interference and birthday gift hijacking"',
       '    category = "sits on laptop"',
       "  strings:",
-      '    $s1 = "Aria"',
-      '    $s2 = "Leo"',
+      '    $s1 = "Leo"',
+      '    $s2 = "Aria"',
       '    $s3 = "Teddy"',
       `    $s4 = "${config.secondPupName}"`,
       '    $s5 = "127.0.0.1"',
@@ -383,10 +383,10 @@ function buildStagePayloads(config) {
     ].join("\n"),
     suspects: [
       {
-        id: "aria",
-        name: "Aria",
+        id: "leo",
+        name: "Leo",
         role: "Feline Keyboard Occupant",
-        alibi: "Too busy napping on warm laptop vents to register a domain."
+        alibi: "Too busy napping on warm laptop keys to register a domain."
       },
       {
         id: "google-home",

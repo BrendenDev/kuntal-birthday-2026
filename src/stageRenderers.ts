@@ -148,15 +148,22 @@ export function renderStage3(
       <div class="trivia-card" data-qindex="${index}">
         <div class="trivia-question">${index + 1}. ${escapeHtml(q.question)}</div>
         <div class="trivia-actions">
-          <button type="button" class="btn success btn-mark-ok" data-qindex="${index}">Yes &#10003;</button>
-          <button type="button" class="btn danger btn-mark-no" data-qindex="${index}">No &#10005;</button>
+          <button type="button" class="btn success btn-mark-ok" data-qindex="${index}">Yes! &#10003;</button>
+          <button type="button" class="btn danger btn-mark-no" data-qindex="${index}">Nope! &#10005;</button>
         </div>
       </div>`
     )
     .join("");
 
   container.innerHTML = `
-    <h2>Stage 3: Family Trivia Round</h2>
+    <div class="gamenight-banner">
+      <div>
+        <div style="font-size: 1.45rem; font-weight: 900;">INCIDENT PAUSED &mdash; FAMILY GAME NIGHT!</div>
+        <div style="font-size: 0.98rem; opacity: 0.95;">Put down the terminal for 3 minutes and let the room play.</div>
+      </div>
+      <span class="gamenight-pill">AUDIENCE ROUND</span>
+    </div>
+    <h2>Stage 3: Family Trivia</h2>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="trivia-grid">${cardsHtml}</div>
     <div class="callout" id="trivia-score-banner" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
@@ -164,7 +171,7 @@ export function renderStage3(
       <button type="button" class="btn primary" id="btn-trivia-continue" ${
         alreadySolved ? "" : "disabled"
       }>
-        ${alreadySolved ? "Proceed to Stage 4 &rarr;" : "Confirm All 5 Answers to Unlock Stage 4"}
+        ${alreadySolved ? "Resume Incident (Stage 4) &rarr;" : "Confirm All 5 Answers to Resume Incident"}
       </button>
     </div>
   `;
@@ -302,8 +309,9 @@ export function renderStage7(
 ): void {
   const suspectsHtml = payload.suspects
     .map(
-      (s) => `
+      (s, idx) => `
       <button type="button" class="suspect-btn" data-suspect="${escapeHtml(s.name)}">
+        <div class="dossier-tag">SUSPECT #0${idx + 1}</div>
         <div class="suspect-name">${escapeHtml(s.name)}</div>
         <div class="suspect-role">${escapeHtml(s.role)}</div>
         <div style="color: var(--muted); font-size: 0.95rem;">Alibi: ${escapeHtml(s.alibi)}</div>
