@@ -173,14 +173,14 @@ def main() -> None:
     router_mac = "02:42:ac:11:00:63"
 
     dns_decoys = [
-        ("10.42.0.14", "10.42.0.1", "toast-telemetry.local"),
-        ("10.42.0.18", "10.42.0.1", "veg-inventory.fridge.local"),
-        ("10.42.0.21", "10.42.0.1", "chai-kettle.home.local"),
-        ("10.42.0.25", "10.42.0.1", "cat-cam-aria.local"),
-        ("10.42.0.29", "10.42.0.1", "icebath-timer.local"),
-        ("10.42.0.31", "10.42.0.1", "roomba-soc-agent.local"),
+        ("10.42.0.14", "10.42.0.1", "google-home-livingroom.local"),
+        ("10.42.0.18", "10.42.0.1", "front-doorbell.local"),
+        ("10.42.0.21", "10.42.0.1", "driveway-cam.nvr.local"),
+        ("10.42.0.25", "10.42.0.1", "livingroom-cam.nvr.local"),
+        ("10.42.0.29", "10.42.0.1", "icebath-timer.googlehome.local"),
+        ("10.42.0.31", "10.42.0.1", "backyard-cam.nvr.local"),
         ("10.42.0.22", "10.42.0.1", "updates.hackerman-shareware.invalid"),
-        ("10.42.0.14", "10.42.0.1", "firmware.smarttoaster.local"),
+        ("10.42.0.18", "10.42.0.1", "chime-sync.doorbell.local"),
     ]
 
     http_exchanges = [
@@ -189,37 +189,37 @@ def main() -> None:
             "10.42.0.80",
             51204,
             80,
-            b"GET /toast/brownness?level=lightly_charred HTTP/1.1\r\n"
-            b"Host: toaster.local\r\n"
-            b"User-Agent: SmartToaster OS 1.0\r\n"
-            b"Accept: */*\r\n\r\n",
-            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 31\r\n\r\n"
-            b'{"toast":"ready","crumbs":9001}',
+            b"POST /assistant/voice-query HTTP/1.1\r\n"
+            b"Host: google-home.local\r\n"
+            b"User-Agent: GoogleHome/3.14 (Cast-Audio; LivingRoom)\r\n"
+            b"Content-Length: 42\r\n\r\n"
+            b'transcript="hey google set ice bath 3m"\n',
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 39\r\n\r\n"
+            b'{"timer":"3m00s","status":"brrr_ready"}',
         ),
         (
             "10.42.0.18",
             "10.42.0.80",
             51209,
             80,
-            b"GET /inventory/protein HTTP/1.1\r\n"
-            b"Host: fridge.local\r\n"
-            b"User-Agent: SmartFridge/2.4 (Vegetarian-Alert; No-Steak-Detected)\r\n"
-            b"X-Ice-Bath-Timer: 3m00s\r\n\r\n",
-            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 26\r\n\r\n"
-            b"paneer=stocked; steak=0;\r\n",
+            b"POST /events/porch-motion HTTP/1.1\r\n"
+            b"Host: doorbell.local\r\n"
+            b"User-Agent: SmartDoorbellOS/2.1 (Porch-Cam)\r\n"
+            b"Content-Length: 36\r\n\r\n"
+            b"zone=front_porch&trigger=delivery\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 29\r\n\r\n"
+            b"recorded=true; false_alarm=1\n",
         ),
         (
             "10.42.0.21",
             "10.42.0.80",
             51211,
             8080,
-            b"POST /boil/chai HTTP/1.1\r\n"
-            b"Host: kettle.local:8080\r\n"
-            b"User-Agent: SmartKettle/0.9 (Cardamom-Turbo)\r\n"
-            b"Content-Length: 16\r\n\r\n"
-            b"cups=4&ginger=1\n",
-            b"HTTP/1.1 202 Accepted\r\nContent-Type: text/plain\r\nContent-Length: 14\r\n\r\n"
-            b"temp=98C; ok\r\n",
+            b"GET /nvr/stream/driveway/health HTTP/1.1\r\n"
+            b"Host: cam-nvr.local:8080\r\n"
+            b"User-Agent: HomeSecCam/4.0 (Driveway-4K)\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 23\r\n\r\n"
+            b"fps=30; ir_night=auto\r\n",
         ),
         (
             "10.42.0.22",
@@ -235,13 +235,13 @@ def main() -> None:
             b"Please register shareware",
         ),
         (
-            "10.42.0.14",
+            "10.42.0.18",
             "10.42.0.80",
             51220,
             80,
             b"GET /firmware/tls-key HTTP/1.1\r\n"
-            b"Host: toaster.local\r\n"
-            b"User-Agent: SmartToaster OS 1.0\r\n"
+            b"Host: doorbell.local\r\n"
+            b"User-Agent: SmartDoorbellOS/2.1 (Porch-Cam)\r\n"
             b"X-Private-Key-Draft: 4\r\n\r\n",
             b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 17\r\n\r\n"
             b"tls_private_key=4",
@@ -251,9 +251,11 @@ def main() -> None:
             "10.42.0.80",
             51233,
             80,
-            b"GET /motion/keyboard-nap HTTP/1.1\r\n"
-            b"Host: petcam.local\r\n"
-            b"User-Agent: AriaCatCollar/1.2\r\n\r\n",
+            b"POST /nvr/motion/living-room HTTP/1.1\r\n"
+            b"Host: cam-nvr.local\r\n"
+            b"User-Agent: HomeSecCam/4.0 (LivingRoom-Cam)\r\n"
+            b"Content-Length: 29\r\n\r\n"
+            b"subject=Aria&zone=laptop_keys",
             b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 29\r\n\r\n"
             b"cat=Aria; status=on_keyboard\n",
         ),
@@ -262,47 +264,47 @@ def main() -> None:
             "10.42.0.80",
             51241,
             80,
-            b"POST /patrol/living-room HTTP/1.1\r\n"
-            b"Host: roomba.local\r\n"
-            b"User-Agent: Roomba-SOC-Agent/3.1\r\n"
-            b"Content-Length: 23\r\n\r\n"
-            b"alert=chew_toy_detected",
+            b"POST /nvr/motion/backyard HTTP/1.1\r\n"
+            b"Host: cam-nvr.local\r\n"
+            b"User-Agent: HomeSecCam/4.0 (Backyard-Cam)\r\n"
+            b"Content-Length: 27\r\n\r\n"
+            b"subject=Teddy&event=zoomies",
             b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 12\r\n\r\n"
             b"severity=LOW",
         ),
         (
-            "10.42.0.29",
+            "10.42.0.14",
             "10.42.0.80",
             51250,
             80,
-            b"GET /metrics/brrr HTTP/1.1\r\n"
-            b"Host: icebath.local\r\n"
-            b"User-Agent: ColdPlungeMonitor/2.0\r\n\r\n",
-            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 21\r\n\r\n"
-            b"water_temp_f=44; calm",
+            b"GET /cast/volume?room=living_room HTTP/1.1\r\n"
+            b"Host: google-home.local\r\n"
+            b"User-Agent: GoogleHome/3.14 (Cast-Audio; LivingRoom)\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 24\r\n\r\n"
+            b"volume=40; playing=false",
         ),
         (
-            "10.42.0.14",
+            "10.42.0.18",
             "10.42.0.80",
             51262,
             80,
             b"GET /admin/keys/fake HTTP/1.1\r\n"
-            b"Host: toaster.local\r\n"
-            b"User-Agent: SmartToaster OS 1.0\r\n\r\n",
+            b"Host: doorbell.local\r\n"
+            b"User-Agent: SmartDoorbellOS/2.1 (Porch-Cam)\r\n\r\n",
             b"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 24\r\n\r\n"
             b"Nice try checking HTTP\r\n",
         ),
     ]
 
     syslog_messages = [
-        ("10.42.0.14", b"<14>Nov 28 18:30:01 toaster: toast cycle 42 complete"),
-        ("10.42.0.18", b"<14>Nov 28 18:30:02 fridge: ice dispenser telemetry nominal"),
-        ("10.42.0.25", b"<13>Nov 28 18:30:03 petcam: Leo inspecting cardboard box"),
-        ("10.42.0.31", b"<14>Nov 28 18:30:04 roomba: Teddy barked at vacuum again"),
-        ("10.42.0.29", b"<14>Nov 28 18:30:05 icebath: ambient chill verified"),
+        ("10.42.0.14", b"<14>Nov 28 18:30:01 google-home: cast audio idle in living room"),
+        ("10.42.0.18", b"<14>Nov 28 18:30:02 doorbell: porch snapshot uploaded; no package thief"),
+        ("10.42.0.25", b"<13>Nov 28 18:30:03 livingroom-cam: Leo inspecting cardboard box"),
+        ("10.42.0.31", b"<14>Nov 28 18:30:04 backyard-cam: Teddy barked at squirrel again"),
+        ("10.42.0.21", b"<14>Nov 28 18:30:05 driveway-cam: infrared night mode enabled"),
         ("10.42.0.22", b"<12>Nov 28 18:30:06 hackerman: shareware trial expires in -400 days"),
-        ("10.42.0.14", b"<14>Nov 28 18:30:07 toaster: upgrading firmware over telnet (jk)"),
-        ("10.42.0.21", b"<14>Nov 28 18:30:08 kettle: masala chai steep timer done"),
+        ("10.42.0.18", b"<14>Nov 28 18:30:07 doorbell: chime volume check nominal"),
+        ("10.42.0.14", b"<14>Nov 28 18:30:08 google-home: hey google, where did the gift go"),
     ]
 
     frames: list[tuple[float, bytes]] = []

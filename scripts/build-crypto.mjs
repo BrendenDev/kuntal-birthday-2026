@@ -332,10 +332,10 @@ function buildStagePayloads(config) {
         alibi: "Too busy napping on warm laptop vents to register a domain."
       },
       {
-        id: "toaster",
-        name: "SmartToaster OS 1.0",
-        role: "Over-caffeinated IoT Appliance",
-        alibi: "Only speaks HTTP GET /toast/status; lacks opposable thumbs."
+        id: "google-home",
+        name: "Google Home (Living Room)",
+        role: "Overly Helpful Smart Speaker",
+        alibi: "Misheard 'lock the birthday vault' as 'play rain sounds for 8 hours'; lacks opposable thumbs."
       },
       {
         id: "ca",
