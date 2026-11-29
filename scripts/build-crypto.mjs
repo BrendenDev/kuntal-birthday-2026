@@ -307,8 +307,14 @@ function buildStagePayloads(config) {
       },
       {
         name: "Nmap Service Scan",
-        syntax: "nmap -sV -p 30000-32000 [ip]",
-        note: "Probes non-standard high TCP ports and grabs service banners."
+        syntax: [
+          "nmap -sV -p 1-1024 [ip]",
+          "nmap -sV -p 8000-9000 [ip]",
+          "nmap -sV -p 20000-22000 [ip]",
+          "nmap -sV -p 30000-32000 [ip]",
+          "nmap -sV -p 40000-42000 [ip]"
+        ].join("\n"),
+        note: "Probes TCP port ranges and grabs service banners."
       },
       {
         name: "sqlmap",
