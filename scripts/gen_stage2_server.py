@@ -75,27 +75,27 @@ def load_album_photos(cfg: dict) -> list[dict[str, str]]:
     second_pup = cfg.get("secondPupName", "[Second Pup]")
     return [
         {
-            "caption": "Placeholder Photo 1 — Birthday Memories",
+            "caption": "Placeholder Photo 1: Birthday Memories",
             "dataUrl": make_placeholder_svg_data_url(
                 "Photo Slot 01: Birthday Memories",
                 "Add JPG/PNG/WebP photos to private-assets/photos/",
-                "#58a6ff",
+                "#38bdf8",
             ),
         },
         {
-            "caption": f"Placeholder Photo 2 — Aria, Leo, Teddy & {second_pup}",
+            "caption": f"Placeholder Photo 2: Aria, Leo, Teddy & {second_pup}",
             "dataUrl": make_placeholder_svg_data_url(
                 "Photo Slot 02: The Pet Crew",
                 f"Aria, Leo, Teddy & {second_pup}",
-                "#3fb950",
+                "#10b981",
             ),
         },
         {
-            "caption": "Placeholder Photo 3 — Adventures & Memories",
+            "caption": "Placeholder Photo 3: Adventures & Memories",
             "dataUrl": make_placeholder_svg_data_url(
                 "Photo Slot 03: Birthday Highlights",
                 "Locked inside the Dummy Server Vault",
-                "#f2cc60",
+                "#f59e0b",
             ),
         },
     ]
@@ -222,26 +222,28 @@ INDEX_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ROGUE C2 LOCKER // PORT {port}</title>
+  <title>ROGUE C2 LOCKER | PORT {port}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
   <style>
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
       min-height: 100vh;
-      background-color: #0b0406;
-      background-image:
-        linear-gradient(rgba(248, 81, 73, 0.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(248, 81, 73, 0.05) 1px, transparent 1px),
-        radial-gradient(circle at top, #250b10 0%, #090406 65%);
-      background-size: 34px 34px, 34px 34px, 100% 100%;
-      color: #eef3f8;
-      font-family: "Segoe UI", system-ui, sans-serif;
+      background-color: #0c090a;
+      color: #e8edf4;
+      font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
       font-size: 20px;
       line-height: 1.55;
       padding: 2rem;
-      transition: background 0.6s ease;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.5s ease;
     }}
-    code, pre {{ font-family: "Cascadia Code", Consolas, "Courier New", monospace; }}
+    code, pre {{ font-family: "JetBrains Mono", Consolas, "Courier New", monospace; }}
     .wrap {{ max-width: 1040px; margin: 0 auto; }}
     .status-strip {{
       display: flex;
@@ -249,122 +251,125 @@ INDEX_HTML = r"""<!doctype html>
       justify-content: space-between;
       align-items: center;
       gap: 0.75rem;
-      background: #17080b;
-      border: 1px solid #f85149;
-      border-radius: 12px;
-      padding: 0.75rem 1.25rem;
-      margin-bottom: 1.25rem;
-      font-family: Consolas, monospace;
-      font-size: 0.9rem;
-      color: #ffb3ad;
+      background: #160c0e;
+      border: 1px solid #7f1d1d;
+      border-radius: 5px;
+      padding: 0.75rem 1.2rem;
+      margin-bottom: 1.15rem;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 0.85rem;
+      font-variant-numeric: tabular-nums;
+      color: #fca5a5;
     }}
     .status-strip.unlocked {{
-      background: #0b1b13;
-      border-color: #34d399;
+      background: #0d1e18;
+      border-color: #065f46;
       color: #6ee7b7;
     }}
-    .pulse-red {{
+    .status-square {{
       display: inline-block;
-      width: 11px;
-      height: 11px;
-      border-radius: 999px;
-      background: #f85149;
-      box-shadow: 0 0 10px #f85149;
-      margin-right: 0.5rem;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: #ef4444;
+      margin-right: 0.55rem;
     }}
     .box {{
-      border: 2px solid #f85149;
-      border-radius: 16px;
-      padding: 2rem;
-      background: #13080b;
-      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
-      transition: background-color 0.55s ease, border-color 0.55s ease;
+      border: 1px solid #7f1d1d;
+      border-radius: 6px;
+      padding: 1.85rem;
+      background: #130b0d;
+      transition: background-color 0.45s ease, border-color 0.45s ease;
     }}
     .box.unlocked {{
-      border-color: #34d399;
-      background: #0d141f;
+      border-color: #065f46;
+      background: #101319;
     }}
-    .banner {{ color: #ff7b72; font-size: 0.95rem; overflow-x: auto; margin-top: 0; }}
+    .banner {{ color: #f87171; font-size: 0.9rem; overflow-x: auto; margin-top: 0; }}
     .token-box {{
-      background: #070305;
-      border: 1px dashed #38bdf8;
+      background: #080506;
+      border: 1px solid #252d3b;
+      border-left: 3px solid #38bdf8;
       color: #38bdf8;
-      padding: 1rem 1.25rem;
-      border-radius: 10px;
-      font-size: 1.22rem;
+      padding: 0.95rem 1.15rem;
+      border-radius: 4px;
+      font-size: 1.15rem;
       word-break: break-all;
-      margin: 0.75rem 0 1.35rem;
+      margin: 0.75rem 0 1.25rem;
     }}
     .unlock-row {{ display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }}
     input[type="text"], input[type="password"] {{
       flex: 1 1 320px;
-      background: #070305;
-      color: #eef3f8;
-      border: 2px solid #4c1d24;
-      border-radius: 10px;
-      padding: 0.85rem 1rem;
-      font-family: Consolas, monospace;
-      font-size: 1.1rem;
+      background: #080506;
+      color: #e8edf4;
+      border: 1px solid #5c1a1e;
+      border-radius: 4px;
+      padding: 0.75rem 0.95rem;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 1.05rem;
     }}
     button {{
-      border: 1px solid #f87171;
-      background: #b91c1c;
+      border: 1px solid #ef4444;
+      background: #dc2626;
       color: #ffffff;
-      font-weight: 700;
-      font-size: 1.05rem;
-      padding: 0.85rem 1.4rem;
-      border-radius: 10px;
+      font-family: "IBM Plex Sans", system-ui, sans-serif;
+      font-weight: 600;
+      font-size: 1rem;
+      padding: 0.75rem 1.3rem;
+      border-radius: 5px;
       cursor: pointer;
     }}
-    button.success {{ background: #15803d; border-color: #34d399; }}
+    button.success {{ background: #059669; border-color: #10b981; }}
     .alert {{
       margin-top: 1rem;
       padding: 0.9rem 1.1rem;
-      border-radius: 10px;
-      border-left: 4px solid #f85149;
-      background: rgba(248, 81, 73, 0.14);
-      color: #ffb3ad;
+      border-radius: 4px;
+      border: 1px solid #7f1d1d;
+      border-left: 3px solid #ef4444;
+      background: #1d1012;
+      color: #fecaca;
     }}
     .letter {{
-      background: #111b27;
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      border-radius: 14px;
-      padding: 1.75rem 2rem;
+      background: #161b24;
+      border: 1px solid #252d3b;
+      border-left: 3px solid #f59e0b;
+      border-radius: 5px;
+      padding: 1.65rem 1.85rem;
       white-space: pre-wrap;
-      font-size: 1.22rem;
+      font-size: 1.18rem;
       line-height: 1.75;
       margin: 1.5rem 0;
     }}
     .gallery {{
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 1.25rem;
+      gap: 1.15rem;
       margin: 1.5rem 0;
     }}
     .photo-card {{
-      background: #131d2c;
-      border: 1px solid #233247;
-      border-radius: 12px;
+      background: #161b24;
+      border: 1px solid #252d3b;
+      border-radius: 5px;
       overflow: hidden;
       cursor: pointer;
     }}
     .photo-card img {{ width: 100%; height: 230px; object-fit: cover; display: block; }}
-    .photo-caption {{ padding: 0.85rem 1rem; font-size: 1rem; }}
+    .photo-caption {{ padding: 0.8rem 1rem; font-size: 0.98rem; }}
     .summary {{
-      background: #060a10;
-      border: 1px solid #233247;
-      border-radius: 10px;
-      padding: 1rem 1.25rem;
-      color: #93a7be;
+      background: #07090d;
+      border: 1px solid #252d3b;
+      border-radius: 5px;
+      padding: 1rem 1.2rem;
+      color: #8b97a8;
       white-space: pre-wrap;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
     }}
   </style>
 </head>
 <body>
   <main class="wrap">
     <div class="status-strip" id="c2-strip">
-      <span><span class="pulse-red"></span>ROGUE C2 LOCKER // STAGING NODE : {port}</span>
+      <span><span class="status-square"></span>ROGUE C2 LOCKER | STAGING NODE: {port}</span>
       <span>CRYPTO: PBKDF2-SHA256 + HMAC</span>
     </div>
     <section class="box" id="vault-box">
@@ -375,19 +380,19 @@ INDEX_HTML = r"""<!doctype html>
 | |_| | / _ \\| |   | ' /|  _| | |_) | |\\/| | / _ \\ |  \\| |
 |  _  |/ ___ \\ |___| . \\| |___|  _ <| |  | |/ ___ \\| |\\  |
 |_| |_/_/   \\_\\____|_|\\_\\_____|_| \\_\\_|  |_/_/   \\_\\_| \\_|
-      EXFILTRATED BIRTHDAY GIFT LOCKER // PORT {port}
+      EXFILTRATED BIRTHDAY GIFT LOCKER | PORT {port}
 </pre>
-        <h1 style="color:#ff7b72; margin-bottom:0.4rem;">STATUS: LOCKED &mdash; Brenden's Birthday Gift Archive</h1>
+        <h1 style="color:#fca5a5; margin-bottom:0.4rem;">STATUS: LOCKED (Brenden's Birthday Gift Archive)</h1>
         <p style="color:#d6b4b8; margin-top:0;">
           The stolen gift archive and birthday message are sealed inside <code>vault.enc.json</code>.
         </p>
 
-        <div style="border-top:1px solid #4c1d24; padding-top:1rem; margin-top:1.25rem;">
+        <div style="border-top:1px solid #5c1a1e; padding-top:1rem; margin-top:1.25rem;">
           <strong>[DEBUG_TRACE] SLOPPY ATTACKER BASE64 LEAK:</strong>
           <div class="token-box" id="stage3-b64">{k3_b64}</div>
         </div>
 
-        <div style="border-top:1px solid #4c1d24; padding-top:1.25rem; margin-top:1.25rem;">
+        <div style="border-top:1px solid #5c1a1e; padding-top:1.25rem; margin-top:1.25rem;">
           <label for="vault-pw"><strong>locker@rogue-node:~$ unlock --password</strong></label>
           <div class="unlock-row">
             <input id="vault-pw" type="text" autocomplete="off" spellcheck="false" placeholder="Enter cracked vault master password..." />
@@ -626,8 +631,8 @@ def main() -> None:
         "caseSummary": "\n".join(
             [
                 "Case ID: CASE-2026-KUNTAL",
-                "Status: RESOLVED — Dummy Server Vault Decrypted",
-                "Stages Cleared: 0 (PCAP) -> 1 (Phishing/RTLO) -> 2 (Nmap) -> 3 (Family Trivia) -> 4 (SHAttered) -> 5 (XOR) -> 6 (X.509) -> 7 (Attribution) -> 8 (Vault Unlocked)",
+                "Status: RESOLVED (Dummy Server Vault Decrypted)",
+                "Stages Cleared: 0 (ALERT) -> 1 (TRIAGE) -> 2 (RECON) -> 3 (VERIFY) -> 4 (INTEGRITY) -> 5 (CRYPTO) -> 6 (TRUST) -> 7 (ATTRIBUTION) -> 8 (RECOVERY)",
                 "Severity: Birthday Critical -> Heartfelt",
             ]
         ),
@@ -649,7 +654,7 @@ def main() -> None:
     server_path = out_dir / "server.py"
     server_path.write_text(build_server_script(port, k3_b64), encoding="utf-8")
 
-    readme = f"""# Stage 2 & Stage 8 Dummy Attack Vault Server — Setup Guide
+    readme = f"""# Stage 2 & Stage 8 Dummy Attack Vault Server: Setup Guide
 
 Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `README.md`) onto your spare/dummy Windows laptop before the party.
 

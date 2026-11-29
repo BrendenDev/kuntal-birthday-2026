@@ -118,27 +118,27 @@ function loadAlbumPhotos(config) {
 
   return [
     {
-      caption: "Placeholder Photo 1 — Birthday Memories",
+      caption: "Placeholder Photo 1: Birthday Memories",
       dataUrl: makePlaceholderSvgDataUrl(
         "Photo Slot 01: Birthday Memories",
         "Add JPG/PNG/WebP photos to private-assets/photos/",
-        "#58a6ff"
+        "#38bdf8"
       )
     },
     {
-      caption: `Placeholder Photo 2 — Aria, Leo, Teddy & ${config.secondPupName}`,
+      caption: `Placeholder Photo 2: Aria, Leo, Teddy & ${config.secondPupName}`,
       dataUrl: makePlaceholderSvgDataUrl(
         "Photo Slot 02: The Pet Crew",
         `Aria, Leo, Teddy & ${config.secondPupName}`,
-        "#3fb950"
+        "#10b981"
       )
     },
     {
-      caption: "Placeholder Photo 3 — Adventures & Memories",
+      caption: "Placeholder Photo 3: Adventures & Memories",
       dataUrl: makePlaceholderSvgDataUrl(
         "Photo Slot 03: Birthday Highlights",
         "Encrypted inside Stage 8 until Incident Closed",
-        "#f2cc60"
+        "#f59e0b"
       )
     }
   ];
@@ -219,7 +219,7 @@ function buildStagePayloads(config) {
         note: "Captures live unencrypted SMTP traffic off a local network interface."
       },
       {
-        name: "Gmail — Show Original",
+        name: "Gmail: Show Original",
         syntax: "Open email -> More (⋮) -> Show original",
         note: "Displays raw SMTP headers including X-Mailer, X-Originating-Subnet, and X-Payload-Filename."
       },
@@ -292,7 +292,7 @@ function buildStagePayloads(config) {
     ],
     debriefTitle: "2017 Google / CWI SHAttered Attack Verified",
     debriefBody:
-      "Those first two files are the real 2017 Google & CWI Amsterdam SHAttered PDFs—the first practical SHA-1 collision ever published. " +
+      "Those first two files are the real 2017 Google & CWI Amsterdam SHAttered PDFs, the first practical SHA-1 collision ever published. " +
       "Same SHA-1 digest, completely different SHA-256 digests and visual content.",
     vendorQuote: "Vendor SOC response: \"Hash matches, closing ticket.\"",
     tools: [
@@ -351,7 +351,7 @@ function buildStagePayloads(config) {
         note: "Probes live TLS endpoints for CVE-2014-0160 memory leaks."
       },
       {
-        name: "CyberChef — Parse X.509 Certificate",
+        name: "CyberChef: Parse X.509 Certificate",
         syntax: "Paste PEM -> Parse X.509 Certificate",
         note: "Browser-based ASN.1 / PEM certificate field decoder."
       }
@@ -443,7 +443,7 @@ function buildStagePayloads(config) {
     photos: loadAlbumPhotos(config),
     caseSummary: [
       "Case ID: CASE-2026-KUNTAL",
-      "Status: RESOLVED — Vault Password Cracked & Gift Recovered",
+      "Status: RESOLVED (Vault Password Cracked & Gift Recovered)",
       "Stages Cleared: 0 (ALERT) -> 1 (TRIAGE) -> 2 (RECON) -> 3 (VERIFY) -> 4 (INTEGRITY) -> 5 (CRYPTO) -> 6 (TRUST) -> 7 (ATTRIBUTION) -> 8 (RECOVERY)",
       "Severity: Birthday Critical -> Heartfelt"
     ].join("\n")
@@ -515,9 +515,9 @@ async function main() {
   };
   fs.writeFileSync(path.join(ROOT_DIR, "keys.json"), JSON.stringify(keysOutput, null, 2), "utf8");
 
-  const cheatSheet = `# Host Cheat Sheet — Operation: Kuntal's Birthday Incident
+  const cheatSheet = `# Host Cheat Sheet: Operation Kuntal's Birthday Incident
 
-> KEEP PRIVATE & PRINT ON PAPER — Never leave this file in git or on Kuntal's screen.
+> KEEP PRIVATE & PRINT ON PAPER. Never leave this file in git or on Kuntal's screen.
 
 - **Config Source:** \`${path.basename(sourcePath)}\`
 - **Case URL:** \`${config.caseUrl}\`

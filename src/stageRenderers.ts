@@ -158,8 +158,8 @@ export function renderStage3(
   container.innerHTML = `
     <div class="gamenight-banner">
       <div>
-        <div style="font-size: 1.45rem; font-weight: 900;">INCIDENT PAUSED &mdash; FAMILY GAME NIGHT!</div>
-        <div style="font-size: 0.98rem; opacity: 0.95;">Put down the terminal for 3 minutes and let the room play.</div>
+        <div style="font-size: 1.45rem; font-weight: 700;">INCIDENT PAUSED: FAMILY GAME NIGHT</div>
+        <div style="font-size: 0.98rem;">Put down the terminal for 3 minutes and let the room play.</div>
       </div>
       <span class="gamenight-pill">AUDIENCE ROUND</span>
     </div>
@@ -268,7 +268,7 @@ export function renderStage5(
   const debriefBanner = stage4Debrief
     ? `
     <div class="callout success">
-      <strong>Stage 4 Debrief — ${escapeHtml(stage4Debrief.debriefTitle)}</strong><br/>
+      <strong>Stage 4 Debrief: ${escapeHtml(stage4Debrief.debriefTitle)}</strong><br/>
       ${escapeHtml(stage4Debrief.debriefBody)} <em>${escapeHtml(stage4Debrief.vendorQuote)}</em>
     </div>`
     : "";
@@ -326,7 +326,7 @@ export function renderStage7(
       <strong>Observed Origin IP:</strong> <code>${escapeHtml(payload.sourceIpObserved)}</code>
     </div>
     <div class="code-block">${escapeHtml(payload.yaraRule)}</div>
-    <h3>Suspect Lineup — Click the True Threat Actor</h3>
+    <h3>Suspect Lineup: Click the True Threat Actor</h3>
     <div class="suspect-grid">${suspectsHtml}</div>
   `;
 
@@ -342,9 +342,9 @@ function buildSaveCaseFileHtml(payload: Stage8Payload): string {
   const photosMarkup = payload.photos
     .map(
       (p) => `
-      <figure style="margin:0;background:#182230;border:1px solid #2a3647;border-radius:12px;overflow:hidden;">
+      <figure style="margin:0;background:#161b24;border:1px solid #252d3b;border-radius:5px;overflow:hidden;">
         <img src="${p.dataUrl}" alt="${escapeHtml(p.caption)}" style="width:100%;display:block;" />
-        <figcaption style="padding:12px 16px;font-size:16px;color:#eef3f8;">${escapeHtml(p.caption)}</figcaption>
+        <figcaption style="padding:12px 16px;font-size:16px;color:#e8edf4;">${escapeHtml(p.caption)}</figcaption>
       </figure>`
     )
     .join("\n");
@@ -353,7 +353,7 @@ function buildSaveCaseFileHtml(payload: Stage8Payload): string {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>CASE-2026-KUNTAL — Birthday Case File</title>
+  <title>CASE-2026-KUNTAL | Birthday Case File</title>
 </head>
 <body style="margin:0;background:#0b0f14;color:#eef3f8;font-family:'Segoe UI',sans-serif;padding:32px;line-height:1.65;">
   <main style="max-width:960px;margin:0 auto;">

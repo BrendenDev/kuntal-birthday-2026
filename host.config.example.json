@@ -39,5 +39,5 @@
       "question": "Hike or bike ride?"
     }
   ],
-  "giftMessage": "[HOST: Replace this placeholder in host.config.json or private-assets/gift_message.md with Brenden's real birthday message.]\n\nHappy Birthday, Kuntal!\n\nThank you for being the calmest incident responder in every room, at work and at home. We wanted to build something that lets you show off what you love doing while everyone cheers you on.\n\nWe love you so much—from Aria, Leo, Teddy, [Second Pup], and all of us.\n\n— Brenden"
+  "giftMessage": "[HOST: Replace this placeholder in host.config.json or private-assets/gift_message.md with Brenden's real birthday message.]\n\nHappy Birthday, Kuntal!\n\nThank you for being the calmest incident responder in every room, at work and at home. We wanted to build something that lets you show off what you love doing while everyone cheers you on.\n\nWe love you so much, from Aria, Leo, Teddy, [Second Pup], and all of us.\n\n- Brenden"
 }

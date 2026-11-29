@@ -381,7 +381,7 @@ def main() -> None:
     write_pcap(pcap_path, frames)
 
     briefing = f"""====================================================================
-INCIDENT BRIEFING — CASE-2026-KUNTAL (PRIORITY: BIRTHDAY-CRITICAL)
+INCIDENT BRIEFING: CASE-2026-KUNTAL (PRIORITY: BIRTHDAY-CRITICAL)
 ====================================================================
 
 TO:       Kuntal (Lead Incident Responder)

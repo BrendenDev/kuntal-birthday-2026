@@ -203,7 +203,7 @@ function openHostOverrideModal(): void {
   modal.className = "modal-backdrop";
   modal.innerHTML = `
     <div class="modal-card">
-      <h3 style="margin-top:0;">Host Override — Unlock Stage ${nextStage}</h3>
+      <h3 style="margin-top:0;">Host Override: Unlock Stage ${nextStage}</h3>
       <p style="color: var(--muted);">Enter the Host Override Code from <code>host_cheat_sheet.md</code> to bypass a stalled stage without touching client plaintext.</p>
       <div class="unlock-row">
         <input type="password" class="key-input" id="override-input" placeholder="Host Override Code" />
@@ -378,7 +378,7 @@ function render(focusTerminal = false): void {
                 .map(
                   (t) => `
                   <div class="tool-item">
-                    <div><strong>${escapeHtml(t.name)}</strong> &mdash; <span style="color: var(--muted);">${escapeHtml(t.note)}</span></div>
+                    <div><strong>${escapeHtml(t.name)}</strong>: <span style="color: var(--muted);">${escapeHtml(t.note)}</span></div>
                     <div class="code-block" style="margin-top: 0.45rem; padding: 0.6rem 0.85rem;">${escapeHtml(t.syntax)}</div>
                   </div>`
                 )
@@ -397,12 +397,11 @@ function render(focusTerminal = false): void {
       ? `
       <div class="soc-terminal">
         <div class="terminal-chrome">
-          <div class="terminal-dots"><span></span><span></span><span></span></div>
-          <span>ir-shell &mdash; target: Stage ${nextStage} (${escapeHtml(STAGE_TITLES[nextStage] ?? "")})</span>
+          <span>ir-shell | target: Stage ${nextStage} (${escapeHtml(STAGE_TITLES[nextStage] ?? "")})</span>
         </div>
         <div class="terminal-output" id="terminal-output">${terminalHistoryHtml}</div>
         <div class="terminal-prompt-row">
-          <label class="prompt-prefix" for="stage-key-input">kuntal@family-soc:~$ unlock --s${nextStage}</label>
+          <label class="prompt-prefix" for="stage-key-input">kuntal@soc:~$ unlock --s${nextStage}</label>
           <input
             id="stage-key-input"
             type="text"
@@ -411,7 +410,7 @@ function render(focusTerminal = false): void {
             spellcheck="false"
             placeholder="enter Stage ${nextStage} key (or 'help')..."
           />
-          <button type="button" class="btn primary" id="btn-unlock-next">Execute</button>
+          <button type="button" class="btn primary" id="btn-unlock-next">Run</button>
         </div>
       </div>`
       : state.activeStage < 8 && state.activeStage !== 3 && state.unlocked.has(nextStage)
@@ -440,10 +439,10 @@ function render(focusTerminal = false): void {
     <div class="shell">
       <header class="soc-header">
         <div class="brand-cluster">
-          <span class="led-dot ${isClosed ? "closed" : ""}" aria-hidden="true"></span>
+          <span class="status-square ${isClosed ? "closed" : ""}" aria-hidden="true"></span>
           <div>
             <h1 class="brand-title">SOC Incident Console</h1>
-            <div class="brand-sub">CASE-2026-KUNTAL // IR WORKBENCH</div>
+            <div class="brand-sub">CASE-2026-KUNTAL | IR WORKBENCH</div>
           </div>
         </div>
         <div class="telemetry-pills">
@@ -458,11 +457,6 @@ function render(focusTerminal = false): void {
         <aside class="playbook-rail">
           <h2 class="rail-title">IR Playbook</h2>
           <nav class="progress-strip" aria-label="Incident stages">${pillsHtml}</nav>
-          <div class="rail-crypto-card">
-            <div><strong>CHAIN:</strong> PBKDF2-SHA256 (150k)</div>
-            <div><strong>CIPHER:</strong> AES-256-GCM</div>
-            <div><strong>CONTEXT:</strong> Client-side WebCrypto</div>
-          </div>
         </aside>
 
         <div class="soc-main">
@@ -474,20 +468,17 @@ function render(focusTerminal = false): void {
           </main>
 
           <section class="audit-log" aria-label="SOC event audit log">
-            <div class="audit-title">Live SOC Audit Stream</div>
+            <div class="audit-title">Event Audit Log</div>
             <div class="audit-lines">${auditHtml}</div>
           </section>
 
           <footer class="footer-bar">
-            <span>Zero plaintext keys in bundle // TV-cast optimized</span>
-            <div style="display:flex;gap:0.5rem;">
-              ${
-                state.activeStage < 8 && !state.unlocked.has(nextStage)
-                  ? `<button type="button" class="btn ghost" id="btn-host-override">Host Override</button>`
-                  : ""
-              }
-              <button type="button" class="btn ghost" id="btn-reset-case">Reset Console</button>
-            </div>
+            ${
+              state.activeStage < 8 && !state.unlocked.has(nextStage)
+                ? `<button type="button" class="btn ghost" id="btn-host-override">Host Override</button>`
+                : ""
+            }
+            <button type="button" class="btn ghost" id="btn-reset-case">Reset Console</button>
           </footer>
         </div>
       </div>
