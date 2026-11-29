@@ -161,51 +161,6 @@ function highestUnlockedStage(): number {
   return maxStage;
 }
 
-function openHostOverrideModal(): void {
-  const nextStage = Math.min(8, state.activeStage + 1);
-  if (nextStage > 8 || state.unlocked.has(nextStage)) return;
-
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  modal.innerHTML = `
-    <div class="modal-card">
-      <h3 style="margin-top:0;">Host Override: Unlock Stage ${nextStage}</h3>
-      <p style="color: var(--muted);">Enter the Host Override Code from <code>host_cheat_sheet.md</code> to bypass a stalled stage without touching client plaintext.</p>
-      <div class="unlock-row">
-        <input type="password" class="key-input" id="override-input" placeholder="Host Override Code" />
-        <button type="button" class="btn primary" id="override-submit">Unlock Stage ${nextStage}</button>
-        <button type="button" class="btn" id="override-cancel">Cancel</button>
-      </div>
-      <div id="override-error" style="color: var(--danger); margin-top: 0.75rem;"></div>
-    </div>
-  `;
-
-  const close = () => modal.remove();
-  modal.querySelector("#override-cancel")?.addEventListener("click", close);
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) close();
-  });
-
-  const submit = async () => {
-    const input = modal.querySelector<HTMLInputElement>("#override-input")?.value ?? "";
-    const errEl = modal.querySelector<HTMLElement>("#override-error");
-    const ok = await attemptUnlock(nextStage, input, true);
-    if (ok) {
-      close();
-    } else if (errEl) {
-      errEl.textContent = "Invalid Host Override Code.";
-    }
-  };
-
-  modal.querySelector("#override-submit")?.addEventListener("click", submit);
-  modal.querySelector("#override-input")?.addEventListener("keydown", (e) => {
-    if ((e as KeyboardEvent).key === "Enter") void submit();
-  });
-
-  document.body.appendChild(modal);
-  modal.querySelector<HTMLInputElement>("#override-input")?.focus();
-}
-
 async function attemptUnlock(
   targetStage: number,
   rawInput: string,
@@ -448,11 +403,6 @@ function render(focusTerminal = false): void {
           </section>
 
           <footer class="footer-bar">
-            ${
-              state.activeStage < 8 && !state.unlocked.has(nextStage)
-                ? `<button type="button" class="btn ghost" id="btn-host-override">Host Override</button>`
-                : ""
-            }
             <button type="button" class="btn ghost" id="btn-reset-case">Reset Console</button>
           </footer>
         </div>
@@ -560,8 +510,6 @@ function render(focusTerminal = false): void {
     }
     render();
   });
-
-  app.querySelector("#btn-host-override")?.addEventListener("click", openHostOverrideModal);
 
   app.querySelector("#btn-reset-case")?.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_KEY);
