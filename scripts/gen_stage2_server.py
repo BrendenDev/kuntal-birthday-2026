@@ -518,9 +518,71 @@ OFFLINE_KEEPSAKE_TEMPLATE = r"""<!doctype html>
 """
 
 
+DECOY_PORTS_DATA: dict[int, tuple[str, str, str]] = {
+    80: (
+        "HomeGateway-Status/1.4",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><body style='background:#050a0d;color:#e2f7f2;font-family:Consolas,monospace;padding:2rem;line-height:1.6;'>"
+        "<h2 style='color:#00e5ff;'>Gateway Status // Port 80</h2>"
+        "<p style='color:#7aa3a8;'>[NOTICE] Nothing is hosted on the front porch anymore.</p>"
+        "<p>Last relay log mentioned something happening over on 8080 after the living-room device reboot.</p>"
+        "</body></html>",
+    ),
+    443: (
+        "HomeGateway-Alt/1.4",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><body style='background:#050a0d;color:#e2f7f2;font-family:Consolas,monospace;padding:2rem;line-height:1.6;'>"
+        "<h2 style='color:#00e5ff;'>Legacy TLS Listener // Port 443</h2>"
+        "<p style='color:#7aa3a8;'>[NOTICE] Service moved internally.</p>"
+        "<p>Word in the local diagnostics channel is everyone is hanging out on 8080 today.</p>"
+        "</body></html>",
+    ),
+    8080: (
+        "GoogleHome-Cast-Proxy/3.14",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><body style='background:#050a0d;color:#e2f7f2;font-family:Consolas,monospace;padding:2rem;line-height:1.7;'>"
+        "<h2 style='color:#22ff88;'>#living-room-ops // Device Relay Chat (Port 8080)</h2>"
+        "<div style='background:#071016;border:1px solid #15333a;border-left:3px solid #00e5ff;padding:1.1rem 1.3rem;border-radius:4px;max-width:780px;'>"
+        "<div><span style='color:#7aa3a8;'>[18:14]</span> <strong style='color:#00e5ff;'>google-home:</strong> Now playing Rain Sounds (8 Hours). Definitely not hosting any vaults here.</div>"
+        "<div><span style='color:#7aa3a8;'>[18:17]</span> <strong style='color:#ffb000;'>front-doorbell:</strong> hey why is 30000-32000 reserved on this box for some reason right now??</div>"
+        "<div><span style='color:#7aa3a8;'>[18:18]</span> <strong style='color:#ff3355;'>unknown_insider:</strong> shhh stop logging 30000-32000 in plaintext device chat</div>"
+        "<div><span style='color:#7aa3a8;'>[18:19]</span> <strong style='color:#00e5ff;'>google-home:</strong> Okay, setting a timer for 30,000 minutes.</div>"
+        "<div><span style='color:#7aa3a8;'>[18:20]</span> <strong style='color:#ffb000;'>front-doorbell:</strong> not helpful.</div>"
+        "</div></body></html>",
+    ),
+    30080: (
+        "Hackerman-Pro-Shareware/1.0",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><body style='background:#0b0f14;color:#39ff14;font-family:monospace;padding:2rem;'>"
+        "<h2>Hackerman Pro v1.0 (Unregistered Shareware)</h2>"
+        "<p>Trial expired 400 days ago. Debug token:</p>"
+        "<pre style='color:#58a6ff;font-size:1.2rem;'>SGFoYSwgd3JvbmcgcG9ydC4gS2VlcCBzY2FubmluZyE=</pre>"
+        "</body></html>",
+    ),
+    30420: (
+        "Birthday-Vault-Unlocked/2.0",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><body style='background:#050a0d;color:#e2f7f2;font-family:Consolas,monospace;padding:2rem;text-align:center;'>"
+        "<h2 style='color:#ff3355;'>GIFT VAULT UNLOCKED?!</h2>"
+        "<p style='color:#ffb000;'>Wait a minute... wrong port, Kuntal. Keep checking 30000-32000.</p>"
+        "<div style='max-width:640px;margin:1rem auto;'>"
+        "<iframe width='560' height='315' src='https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1' title='Never Gonna Give You Up' frameborder='0' allow='autoplay; encrypted-media' allowfullscreen></iframe>"
+        "</div>"
+        "<p><a href='https://www.youtube.com/watch?v=dQw4w9WgXcQ' target='_blank' style='color:#00e5ff;'>Emergency Fallback Link</a></p>"
+        "</body></html>",
+    ),
+    31000: (
+        "SmartDoorbellOS/2.1",
+        "application/json; charset=utf-8",
+        '{"device":"front_porch_doorbell","motion_alert":"squirrel_detected","tls_private_key":4,"vault_hosted_here":false}',
+    ),
+}
+
+
 def build_server_script(port: int, k3_b64: str, age_ordinal: str = "") -> str:
     age_label = f"{age_ordinal} " if age_ordinal else ""
     offline_tpl_repr = repr(OFFLINE_KEEPSAKE_TEMPLATE)
+    decoy_ports_repr = repr(DECOY_PORTS_DATA)
     return f'''"""Stage 2 & Stage 8 Dummy Attack Vault Server (stdlib only, zero pip deps)."""
 
 from __future__ import annotations
@@ -1566,30 +1628,7 @@ class VaultHandler(BaseHTTPRequestHandler):
         print(f"[vault-server] {{self.address_string()}} - {{format % args}}")
 
 
-DECOY_PORTS: dict[int, tuple[str, str, str]] = {{
-    8080: (
-        "GoogleHome-Cast-Proxy/3.14",
-        "text/html; charset=utf-8",
-        "<!doctype html><html><body style='background:#0b0f14;color:#eef3f8;font-family:monospace;padding:2rem;'>"
-        "<h2>Google Home Cast Proxy // Port 8080</h2>"
-        "<p>Now playing: <em>Rain Sounds (8 Hours)</em>. Definitely NOT a birthday vault.</p>"
-        "<p>Try scanning higher ports, Kuntal.</p></body></html>",
-    ),
-    30080: (
-        "Hackerman-Pro-Shareware/1.0",
-        "text/html; charset=utf-8",
-        "<!doctype html><html><body style='background:#0b0f14;color:#39ff14;font-family:monospace;padding:2rem;'>"
-        "<h2>Hackerman Pro v1.0 (Unregistered Shareware)</h2>"
-        "<p>Trial expired 400 days ago. Debug token:</p>"
-        "<pre style='color:#58a6ff;font-size:1.2rem;'>SGFoYSwgd3JvbmcgcG9ydC4gS2VlcCBzY2FubmluZyE=</pre>"
-        "</body></html>",
-    ),
-    31000: (
-        "SmartDoorbellOS/2.1",
-        "application/json; charset=utf-8",
-        '{{"device":"front_porch_doorbell","motion_alert":"squirrel_detected","tls_private_key":4,"vault_hosted_here":false}}',
-    ),
-}}
+DECOY_PORTS: dict[int, tuple[str, str, str]] = {decoy_ports_repr}
 
 
 def make_decoy_handler(server_banner: str, content_type: str, body: str):
@@ -1734,7 +1773,7 @@ Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `media/`
 ## Configured Target
 - **Expected LAN IP:** `{ip}`
 - **Real Vault Port:** `{port}`
-- **Decoy Ports (for Nmap fun):** `8080` (Google Home), `30080` (Hackerman Shareware), `31000` (Smart Doorbell)
+- **Decoy Ports (Breadcrumb Trail):** `80` / `443` (hint -> `8080`), `8080` (smart-home chat -> `30000-32000`), `30080` (Hackerman Shareware), `30420` (Rick Roll), `31000` (Smart Doorbell)
 - **Leaked Stage 2 Base64 Token:** `{k3_b64}`
 
 ## Party-Day Setup (30 Minutes Before Kickoff)
