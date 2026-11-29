@@ -223,8 +223,304 @@ def decrypt_vault(envelope: dict, password: str) -> dict:
     return json.loads(plaintext.decode("utf-8"))
 
 
+OFFLINE_KEEPSAKE_TEMPLATE = r"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CASE-2026-KUNTAL | Offline Birthday Keepsake</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #050a0d;
+      background-image: radial-gradient(circle at 50% 15%, rgba(34, 255, 136, 0.08), transparent 55%);
+      color: #e2f7f2;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 20px;
+      line-height: 1.6;
+      padding: 2rem;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: #070f13;
+      border: 1px solid #166534;
+      border-radius: 6px;
+      padding: 1.85rem;
+      box-shadow: 0 0 32px rgba(34, 255, 136, 0.12);
+    }
+    h1 { color: #22ff88; margin: 0 0 0.35rem; font-size: 2.5rem; text-align: center; }
+    .sub { text-align: center; color: #ffb000; font-weight: 600; margin: 0 0 1.25rem; font-size: 1.2rem; }
+    .hero-sub { text-align: center; color: #e2f7f2; margin: 0 0 0.35rem; font-size: 1.45rem; }
+    button {
+      border: 1px solid #22ff88;
+      background: #083823;
+      color: #e2fff0;
+      font-family: Consolas, "Courier New", monospace;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 0.72rem 1.25rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { background: #0d5233; }
+    button.alt { border-color: #00e5ff; background: #07333f; color: #e6fbff; }
+    button.alt:hover { background: #0b4959; }
+    .cinema-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-family: Consolas, monospace;
+      font-size: 0.85rem;
+      color: #00e5ff;
+      margin-bottom: 0.75rem;
+    }
+    .music-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: #061016;
+      border: 1px solid #15333a;
+      border-left: 3px solid #22ff88;
+      border-radius: 4px;
+      padding: 0.65rem 1rem;
+      margin-bottom: 1rem;
+      font-family: Consolas, monospace;
+      font-size: 0.85rem;
+    }
+    .slide-box {
+      background: #020507;
+      border: 1px solid #15333a;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+    .slide-box img {
+      width: 100%;
+      max-height: 64vh;
+      object-fit: contain;
+      display: block;
+      animation: kenBurns 5.2s ease-out forwards;
+    }
+    .prog-track { height: 4px; background: #091319; overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22ff88, #00e5ff); transition: width 0.25s linear; }
+    .slide-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.8rem 1rem;
+      background: #071016;
+      border-top: 1px solid #15333a;
+      font-family: Consolas, monospace;
+      font-size: 0.92rem;
+    }
+    .month-badge {
+      display: inline-block;
+      background: #083823;
+      border: 1px solid #22ff88;
+      color: #22ff88;
+      padding: 0.18rem 0.6rem;
+      border-radius: 3px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-right: 0.6rem;
+    }
+    video.vijay-player { width: 100%; max-height: 64vh; border-radius: 4px; background: #000; display: block; margin-bottom: 0.9rem; }
+    .ctrl { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; align-items: center; }
+    .letter {
+      background: #0b141c;
+      border: 1px solid #15333a;
+      border-left: 4px solid #ffb000;
+      border-radius: 4px;
+      padding: 1.65rem 1.85rem;
+      white-space: pre-wrap;
+      font-size: 1.16rem;
+      line-height: 1.75;
+      margin: 1.4rem 0;
+    }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.1rem; margin: 1.4rem 0; }
+    .card { background: #0b141c; border: 1px solid #15333a; border-radius: 4px; overflow: hidden; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease; }
+    .card:hover { transform: translateY(-2px); border-color: #22ff88; }
+    .card img { width: 100%; height: 225px; object-fit: cover; display: block; }
+    .card div { padding: 0.78rem 0.95rem; font-size: 0.96rem; }
+    pre { background: #030709; border: 1px solid #15333a; border-radius: 4px; padding: 1rem 1.2rem; color: #7aa3a8; white-space: pre-wrap; font-size: 0.9rem; }
+    @keyframes kenBurns { from { opacity: 0.15; transform: scale(1.03); } to { opacity: 1; transform: scale(1); } }
+  </style>
+</head>
+<body>
+  <main class="wrap" id="app"></main>
+  <script>
+    const VAULT = __PAYLOAD_JSON__;
+    const app = document.getElementById("app");
+    let slideTimer = 0;
+
+    function esc(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+
+    function stopMedia() {
+      if (slideTimer) { clearTimeout(slideTimer); slideTimer = 0; }
+      const v = document.getElementById("vijay-video");
+      if (v && !v.paused) v.pause();
+    }
+
+    function openLightbox(photo) {
+      const m = document.createElement("div");
+      m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.86);display:grid;place-items:center;padding:1.5rem;z-index:99;";
+      m.innerHTML = '<div style="max-width:920px;width:100%;background:#070d12;border:1px solid #22ff88;border-radius:4px;padding:1.5rem;text-align:center;">' +
+        '<img src="' + esc(photo.relPath) + '" alt="' + esc(photo.caption) + '" style="max-width:100%;max-height:75vh;display:block;margin:0 auto 1rem;" />' +
+        '<p>' + esc(photo.caption) + '</p><button id="lb-x">Close</button></div>';
+      m.addEventListener("click", (e) => { if (e.target === m || e.target.id === "lb-x") m.remove(); });
+      document.body.appendChild(m);
+    }
+
+    function showCover() {
+      stopMedia();
+      app.innerHTML =
+        '<h1>' + esc(VAULT.headline) + '</h1>' +
+        '<p class="hero-sub">' + esc(VAULT.subtitle) + '</p>' +
+        '<p class="sub">' + esc(VAULT.finaleTitle) + '</p>' +
+        '<div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin:1.75rem 0 0.5rem;">' +
+        '<button id="btn-play-all">' + (VAULT.videoPath ? 'Play Keepsake (Video + Slideshow)' : 'Play Keepsake Slideshow') + '</button>' +
+        '<button class="alt" id="btn-jump-letter">Open Letter &amp; Photo Album</button>' +
+        '</div>';
+      document.getElementById("btn-play-all").onclick = () => {
+        if (VAULT.videoPath) showVideoPhase();
+        else showSlideshowPhase();
+      };
+      document.getElementById("btn-jump-letter").onclick = () => showFinalePhase();
+    }
+
+    function showVideoPhase() {
+      stopMedia();
+      app.innerHTML =
+        '<div class="cinema-top"><span>DECRYPTED TRANSMISSION // MESSAGE FROM VIJAY</span><span>PHASE 1 OF 3</span></div>' +
+        '<video class="vijay-player" id="vijay-video" src="' + esc(VAULT.videoPath) + '" controls autoplay playsinline></video>' +
+        '<div class="ctrl" style="justify-content:flex-end;">' +
+        '<button id="btn-vid-next">Continue to Slideshow &rarr;</button></div>';
+      const vid = document.getElementById("vijay-video");
+      if (vid) {
+        vid.play().catch(() => {});
+        vid.addEventListener("ended", showSlideshowPhase);
+      }
+      document.getElementById("btn-vid-next").onclick = showSlideshowPhase;
+    }
+
+    function showSlideshowPhase() {
+      stopMedia();
+      let idx = 0;
+      let playing = true;
+      const photos = VAULT.photos || [];
+      const musicHtml = VAULT.audioPath
+        ? '<audio id="bg-audio" src="' + esc(VAULT.audioPath) + '" autoplay loop hidden></audio>' +
+          '<button class="alt" id="btn-mute" style="padding:0.4rem 0.85rem;font-size:0.82rem;">Mute Music</button>'
+        : '<span style="color:#7aa3a8;">grentperez - Old With You</span>';
+
+      app.innerHTML =
+        '<div class="cinema-top"><span>LOOKING BACK AT THIS YEAR // KUNTAL &amp; ASHLEY</span><span>' + (VAULT.videoPath ? 'PHASE 2 OF 3' : 'PHASE 1 OF 2') + '</span></div>' +
+        '<div class="music-bar"><div><strong style="color:#22ff88;">SOUNDTRACK:</strong> grentperez - Old With You</div>' + musicHtml + '</div>' +
+        '<div class="slide-box"><div id="slide-stage"></div>' +
+        '<div class="prog-track"><div class="prog-fill" id="prog"></div></div>' +
+        '<div class="slide-bar"><div><span class="month-badge" id="smonth"></span><span id="scap"></span></div><span id="scnt" style="color:#7aa3a8;"></span></div></div>' +
+        '<div class="ctrl"><div style="display:flex;gap:0.55rem;flex-wrap:wrap;">' +
+        '<button class="alt" id="btn-prev">&larr; Prev</button>' +
+        '<button class="alt" id="btn-tog">Pause</button>' +
+        '<button id="btn-next">Next &rarr;</button></div>' +
+        '<button class="alt" id="btn-cover">Cover</button></div>';
+
+      const stageEl = document.getElementById("slide-stage");
+      const monthEl = document.getElementById("smonth");
+      const capEl = document.getElementById("scap");
+      const cntEl = document.getElementById("scnt");
+      const progEl = document.getElementById("prog");
+      const togBtn = document.getElementById("btn-tog");
+
+      function schedule() {
+        if (slideTimer) clearTimeout(slideTimer);
+        if (!playing || photos.length === 0) return;
+        const delay = photos[idx] && photos[idx].isMystery ? 6000 : 4800;
+        slideTimer = setTimeout(() => {
+          if (idx + 1 >= photos.length) showFinalePhase();
+          else { idx += 1; renderSlide(); }
+        }, delay);
+      }
+
+      function renderSlide() {
+        const p = photos[idx];
+        stageEl.innerHTML = '<img src="' + esc(p.relPath) + '" alt="' + esc(p.caption) + '" />';
+        monthEl.textContent = p.month || "MEMORY";
+        capEl.textContent = p.caption || "";
+        cntEl.textContent = (idx + 1) + " / " + photos.length;
+        progEl.style.width = Math.round(((idx + 1) / photos.length) * 100) + "%";
+        schedule();
+      }
+
+      document.getElementById("btn-prev").onclick = () => { idx = (idx - 1 + photos.length) % photos.length; renderSlide(); };
+      document.getElementById("btn-next").onclick = () => { if (idx + 1 >= photos.length) showFinalePhase(); else { idx += 1; renderSlide(); } };
+      togBtn.onclick = () => {
+        playing = !playing;
+        togBtn.textContent = playing ? "Pause" : "Play";
+        if (playing) schedule();
+        else if (slideTimer) clearTimeout(slideTimer);
+      };
+      document.getElementById("btn-cover").onclick = showCover;
+
+      const audioEl = document.getElementById("bg-audio");
+      const muteBtn = document.getElementById("btn-mute");
+      if (audioEl) audioEl.play().catch(() => {});
+      if (audioEl && muteBtn) {
+        muteBtn.onclick = () => {
+          audioEl.muted = !audioEl.muted;
+          muteBtn.textContent = audioEl.muted ? "Unmute Music" : "Mute Music";
+        };
+      }
+
+      if (photos.length > 0) renderSlide();
+      else showFinalePhase();
+    }
+
+    function showFinalePhase() {
+      stopMedia();
+      app.innerHTML =
+        '<h1>' + esc(VAULT.headline) + '</h1>' +
+        '<p class="hero-sub">' + esc(VAULT.subtitle) + '</p>' +
+        '<p class="sub">' + esc(VAULT.finaleTitle) + '</p>' +
+        '<div class="letter">' + esc(VAULT.giftMessage) + '</div>' +
+        '<div style="display:flex;gap:0.65rem;flex-wrap:wrap;margin-bottom:1.25rem;">' +
+        (VAULT.videoPath ? '<button class="alt" id="re-vid">Replay Video</button>' : '') +
+        '<button id="re-show">Replay Slideshow</button>' +
+        '<button class="alt" id="re-cover">Cover</button></div>' +
+        '<div class="gallery">' + (VAULT.photos || []).map((p, i) =>
+          '<div class="card" data-i="' + i + '"><img src="' + esc(p.relPath) + '" alt="' + esc(p.caption) + '" /><div>' + esc(p.caption) + '</div></div>'
+        ).join("") + '</div>' +
+        '<pre>' + esc(VAULT.caseSummary) + '</pre>';
+      const rv = document.getElementById("re-vid");
+      if (rv) rv.onclick = showVideoPhase;
+      document.getElementById("re-show").onclick = showSlideshowPhase;
+      document.getElementById("re-cover").onclick = showCover;
+      app.querySelectorAll(".card").forEach((el) => {
+        el.onclick = () => openLightbox(VAULT.photos[Number(el.dataset.i)]);
+      });
+    }
+
+    showCover();
+  </script>
+</body>
+</html>
+"""
+
+
 def build_server_script(port: int, k3_b64: str, age_ordinal: str = "") -> str:
     age_label = f"{age_ordinal} " if age_ordinal else ""
+    offline_tpl_repr = repr(OFFLINE_KEEPSAKE_TEMPLATE)
     return f'''"""Stage 2 & Stage 8 Dummy Attack Vault Server (stdlib only, zero pip deps)."""
 
 from __future__ import annotations
@@ -232,6 +528,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import io
 import json
 import mimetypes
 import re
@@ -239,6 +536,7 @@ import secrets
 import socket
 import threading
 import urllib.parse
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -264,7 +562,68 @@ VIDEO_MIMES = {{
     ".mov": "video/quicktime",
     ".webm": "video/webm",
 }}
-UNLOCK_TOKENS: set[str] = set()
+UNLOCKED_SESSIONS: dict[str, dict] = {{}}
+OFFLINE_TEMPLATE = {offline_tpl_repr}
+
+
+def decode_data_url(data_url: str) -> tuple[bytes, str]:
+    header, body = data_url.split(",", 1)
+    mime = header[5:].split(";")[0].lower()
+    ext_map = {{
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+        "image/gif": "gif",
+        "image/svg+xml": "svg",
+    }}
+    ext = ext_map.get(mime, "bin")
+    if ";base64" in header:
+        return base64.b64decode(body), ext
+    return urllib.parse.unquote(body).encode("utf-8"), ext
+
+
+def build_case_zip(vault: dict) -> bytes:
+    root_folder = "Kuntal_Birthday_Case_File"
+    buf = io.BytesIO()
+    offline_photos = []
+    video_file = find_vijay_video()
+    audio_file = find_slideshow_audio()
+    video_rel = f"media/vijay_video{{video_file.suffix.lower()}}" if video_file else ""
+    audio_rel = f"media/slideshow_music{{audio_file.suffix.lower()}}" if audio_file else ""
+
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_STORED) as zf:
+        for idx, photo in enumerate(vault.get("photos") or [], start=1):
+            raw, ext = decode_data_url(str(photo["dataUrl"]))
+            rel = f"photos/slide_{{idx:02d}}.{{ext}}"
+            zf.writestr(f"{{root_folder}}/{{rel}}", raw)
+            offline_photos.append({{
+                "month": photo.get("month", ""),
+                "caption": photo.get("caption", ""),
+                "isMystery": bool(photo.get("isMystery", False)),
+                "relPath": rel,
+            }})
+
+        if video_file and video_rel:
+            zf.write(video_file, f"{{root_folder}}/{{video_rel}}")
+        if audio_file and audio_rel:
+            zf.write(audio_file, f"{{root_folder}}/{{audio_rel}}")
+
+        offline_payload = {{
+            "headline": vault.get("headline", "INCIDENT CLOSED."),
+            "subtitle": vault.get("subtitle", ""),
+            "finaleTitle": vault.get("finaleTitle", ""),
+            "giftMessage": vault.get("giftMessage", ""),
+            "caseSummary": vault.get("caseSummary", ""),
+            "photos": offline_photos,
+            "videoPath": video_rel,
+            "audioPath": audio_rel,
+        }}
+        payload_json = json.dumps(offline_payload).replace("</", "<\\\\/")
+        index_html = OFFLINE_TEMPLATE.replace("__PAYLOAD_JSON__", payload_json)
+        zf.writestr(f"{{root_folder}}/index.html", index_html.encode("utf-8"))
+        zf.writestr(f"{{root_folder}}/Brenden_Letter.txt", (str(vault.get("giftMessage", "")) + "\\n").encode("utf-8"))
+
+    return buf.getvalue()
 
 
 def find_media_file(prefix: str) -> Path | None:
@@ -792,31 +1151,13 @@ INDEX_HTML = r"""<!doctype html>
         .replace(/'/g, "&#39;");
     }}
 
-    function saveCaseFile(vault) {{
-      const photosMarkup = vault.photos.map((p) =>
-        `<figure style="margin:0;background:#0b141c;border:1px solid #15333a;border-radius:4px;overflow:hidden;">` +
-        `<img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" style="width:100%;display:block;" />` +
-        `<figcaption style="padding:12px 16px;font-size:16px;color:#e2f7f2;">${{esc(p.caption)}}</figcaption></figure>`
-      ).join("\\n");
-      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>CASE-2026-KUNTAL</title></head>` +
-        `<body style="margin:0;background:#050a0d;color:#e2f7f2;font-family:'Segoe UI',sans-serif;padding:32px;line-height:1.65;">` +
-        `<main style="max-width:960px;margin:0 auto;">` +
-        `<h1 style="color:#22ff88;font-size:40px;margin-bottom:6px;">${{esc(vault.headline)}}</h1>` +
-        `<p style="font-size:22px;color:#7aa3a8;margin-top:0;">${{esc(vault.subtitle)}}</p>` +
-        `<div style="background:#0b141c;border:1px solid #ffb000;border-radius:6px;padding:24px;white-space:pre-wrap;font-size:19px;">${{esc(vault.giftMessage)}}</div>` +
-        `<h2 style="margin-top:32px;">Recovered Birthday Album</h2>` +
-        `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;">${{photosMarkup}}</div>` +
-        `<pre style="margin-top:32px;background:#030709;padding:16px;border-radius:6px;color:#7aa3a8;white-space:pre-wrap;">${{esc(vault.caseSummary)}}</pre>` +
-        `</main></body></html>`;
-      const blob = new Blob([html], {{ type: "text/html;charset=utf-8" }});
-      const url = URL.createObjectURL(blob);
+    function downloadCaseZip(token) {{
       const a = document.createElement("a");
-      a.href = url;
-      a.download = "Kuntal_Birthday_Case_File.html";
+      a.href = `/api/case-file.zip?token=${{encodeURIComponent(token)}}`;
+      a.download = "Kuntal_Birthday_Case_File.zip";
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
     }}
 
     function openLightbox(photo) {{
@@ -1052,7 +1393,7 @@ INDEX_HTML = r"""<!doctype html>
           `<div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-bottom:1.25rem;">` +
           (hasVideo ? `<button type="button" id="btn-replay-video">Replay Video</button>` : "") +
           `<button type="button" id="btn-replay-show">Replay Slideshow</button>` +
-          `<button type="button" class="success" id="btn-save-case">Save case file</button>` +
+          `<button type="button" class="success" id="btn-save-case">Save Case File (.zip)</button>` +
           `</div>` +
           `<div class="gallery">${{(vault.photos || []).map((p, i) =>
             `<div class="photo-card" data-idx="${{i}}" style="animation-delay:${{0.12 + i * 0.04}}s;"><img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" /><div class="photo-caption">${{esc(p.caption)}}</div></div>`
@@ -1066,7 +1407,7 @@ INDEX_HTML = r"""<!doctype html>
         const replayVidBtn = root.querySelector("#btn-replay-video");
         if (replayVidBtn) replayVidBtn.addEventListener("click", renderVideoPhase);
         root.querySelector("#btn-replay-show").addEventListener("click", renderSlideshowPhase);
-        root.querySelector("#btn-save-case").addEventListener("click", () => saveCaseFile(vault));
+        root.querySelector("#btn-save-case").addEventListener("click", () => downloadCaseZip(token));
       }}
 
       if (hasVideo) renderVideoPhase();
@@ -1087,7 +1428,7 @@ class VaultHandler(BaseHTTPRequestHandler):
     def serve_media(self, media_path: Path | None, mime_map: dict[str, str], query_str: str) -> None:
         params = urllib.parse.parse_qs(query_str)
         token = (params.get("token") or [""])[0]
-        if not token or token not in UNLOCK_TOKENS:
+        if not token or token not in UNLOCKED_SESSIONS:
             self.send_response(403)
             self.end_headers()
             return
@@ -1160,6 +1501,22 @@ class VaultHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(payload)
             return
+        if parsed.path == "/api/case-file.zip":
+            params = urllib.parse.parse_qs(parsed.query)
+            token = (params.get("token") or [""])[0]
+            vault = UNLOCKED_SESSIONS.get(token)
+            if not vault:
+                self.send_response(403)
+                self.end_headers()
+                return
+            zip_bytes = build_case_zip(vault)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="Kuntal_Birthday_Case_File.zip"')
+            self.send_header("Content-Length", str(len(zip_bytes)))
+            self.end_headers()
+            self.wfile.write(zip_bytes)
+            return
         if parsed.path == "/api/video":
             self.serve_media(find_vijay_video(), VIDEO_MIMES, parsed.query)
             return
@@ -1182,7 +1539,7 @@ class VaultHandler(BaseHTTPRequestHandler):
             envelope = json.loads(VAULT_PATH.read_text(encoding="utf-8"))
             vault = decrypt_vault(envelope, password)
             token = secrets.token_urlsafe(24)
-            UNLOCK_TOKENS.add(token)
+            UNLOCKED_SESSIONS[token] = vault
             payload = json.dumps(
                 {{
                     "ok": True,

@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ADMIN_BYPASS_TOKEN, isAdminBypassBait } from "./antiCheese.ts";
+import { buildZipBytes, dataUrlToBytes } from "./zipBuilder.ts";
 import {
   decryptEnvelope,
   decryptStage,
@@ -33,6 +34,22 @@ describe("crypto utilities", () => {
     expect(isAdminBypassBait(ADMIN_BYPASS_TOKEN)).toBe(true);
     expect(isAdminBypassBait("  KUNTAL_IS_CHEATING ")).toBe(true);
     expect(isAdminBypassBait("icmp-exfil-0x2026")).toBe(false);
+  });
+
+  it("builds valid PKZIP STORE archives from entries and data URLs", () => {
+    const sample = dataUrlToBytes("data:image/jpeg;base64,/9j/4AAQ");
+    expect(sample.ext).toBe("jpg");
+    const zip = buildZipBytes([
+      { name: "Kuntal_Birthday_Case_File/index.html", data: new TextEncoder().encode("<html></html>") },
+      { name: "Kuntal_Birthday_Case_File/photos/01_slide.jpg", data: sample.bytes }
+    ]);
+    expect(zip[0]).toBe(0x50);
+    expect(zip[1]).toBe(0x4b);
+    expect(zip[2]).toBe(0x03);
+    expect(zip[3]).toBe(0x04);
+    const decoded = new TextDecoder().decode(zip);
+    expect(decoded).toContain("Kuntal_Birthday_Case_File/index.html");
+    expect(decoded).toContain("Kuntal_Birthday_Case_File/photos/01_slide.jpg");
   });
 });
 
