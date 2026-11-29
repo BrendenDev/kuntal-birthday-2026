@@ -245,63 +245,102 @@ INDEX_HTML = r"""<!doctype html>
     body {{
       margin: 0;
       min-height: 100vh;
-      background-color: #0c090a;
-      color: #e8edf4;
+      background-color: #070406;
+      background-image: radial-gradient(circle at 20% 10%, rgba(255, 51, 85, 0.08), transparent 45%);
+      color: #e2f7f2;
       font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
       font-size: 20px;
       line-height: 1.55;
       padding: 2rem;
       -webkit-font-smoothing: antialiased;
-      transition: background-color 0.5s ease;
+      transition: background-color 0.65s ease, background-image 0.65s ease;
     }}
+    body::before {{
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0.35;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.24) 3px,
+        rgba(0, 0, 0, 0.24) 4px
+      );
+      transition: opacity 0.55s ease;
+    }}
+    body.unlocked {{
+      background-color: #050a0d;
+      background-image: radial-gradient(circle at 50% 15%, rgba(34, 255, 136, 0.08), transparent 55%);
+    }}
+    body.unlocked::before {{ opacity: 0; }}
     code, pre {{ font-family: "JetBrains Mono", Consolas, "Courier New", monospace; }}
-    .wrap {{ max-width: 1040px; margin: 0 auto; }}
+    .wrap {{ max-width: 1060px; margin: 0 auto; animation: fadeSlideIn 0.35s ease-out; }}
     .status-strip {{
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 0.75rem;
-      background: #160c0e;
-      border: 1px solid #7f1d1d;
-      border-radius: 5px;
+      background: #14080b;
+      border: 1px solid #991b1b;
+      border-top: 2px solid #ff3355;
+      border-radius: 4px;
       padding: 0.75rem 1.2rem;
       margin-bottom: 1.15rem;
       font-family: "JetBrains Mono", Consolas, monospace;
       font-size: 0.85rem;
       font-variant-numeric: tabular-nums;
-      color: #fca5a5;
+      color: #ff8fa3;
+      transition: background-color 0.55s ease, border-color 0.55s ease, color 0.55s ease;
     }}
     .status-strip.unlocked {{
-      background: #0d1e18;
-      border-color: #065f46;
-      color: #6ee7b7;
+      background: #071913;
+      border-color: #166534;
+      border-top-color: #22ff88;
+      color: #22ff88;
     }}
     .status-square {{
       display: inline-block;
       width: 10px;
       height: 10px;
       border-radius: 2px;
-      background: #ef4444;
+      background: #ff3355;
+      box-shadow: 0 0 8px #ff3355;
       margin-right: 0.55rem;
+      animation: pulseBeacon 1.4s ease-in-out infinite;
     }}
     .box {{
-      border: 1px solid #7f1d1d;
-      border-radius: 6px;
+      position: relative;
+      border: 1px solid #881337;
+      border-radius: 4px;
       padding: 1.85rem;
-      background: #130b0d;
-      transition: background-color 0.45s ease, border-color 0.45s ease;
+      background: #10070a;
+      box-shadow: 0 0 28px rgba(255, 51, 85, 0.09);
+      transition: background-color 0.55s ease, border-color 0.55s ease, box-shadow 0.55s ease;
     }}
+    .box.shake {{ animation: glitchShake 0.42s ease; }}
     .box.unlocked {{
-      border-color: #065f46;
-      background: #101319;
+      border-color: #166534;
+      background: #070f13;
+      box-shadow: 0 0 32px rgba(34, 255, 136, 0.14);
     }}
-    .banner {{ color: #f87171; font-size: 0.9rem; overflow-x: auto; margin-top: 0; }}
+    .wave-frame {{
+      background: #050203;
+      border: 1px solid #4c1122;
+      border-radius: 4px;
+      padding: 0.45rem;
+      margin-bottom: 1rem;
+    }}
+    .wave-frame canvas {{ width: 100%; height: 64px; display: block; }}
+    .banner {{ color: #ff5573; font-size: 0.88rem; overflow-x: auto; margin-top: 0; }}
     .token-box {{
-      background: #080506;
-      border: 1px solid #252d3b;
-      border-left: 3px solid #38bdf8;
-      color: #38bdf8;
+      background: #030709;
+      border: 1px solid #15333a;
+      border-left: 3px solid #00e5ff;
+      color: #00e5ff;
       padding: 0.95rem 1.15rem;
       border-radius: 4px;
       font-size: 1.15rem;
@@ -311,45 +350,77 @@ INDEX_HTML = r"""<!doctype html>
     .unlock-row {{ display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }}
     input[type="text"], input[type="password"] {{
       flex: 1 1 320px;
-      background: #080506;
-      color: #e8edf4;
-      border: 1px solid #5c1a1e;
+      background: #050304;
+      color: #e2f7f2;
+      border: 1px solid #5c1a2a;
       border-radius: 4px;
       padding: 0.75rem 0.95rem;
       font-family: "JetBrains Mono", Consolas, monospace;
       font-size: 1.05rem;
     }}
+    input[type="text"]:focus {{ outline: none; border-color: #00e5ff; }}
     button {{
-      border: 1px solid #ef4444;
-      background: #dc2626;
-      color: #ffffff;
-      font-family: "IBM Plex Sans", system-ui, sans-serif;
+      border: 1px solid #ff3355;
+      background: #4a0d1c;
+      color: #ffe4e8;
+      font-family: "JetBrains Mono", Consolas, monospace;
       font-weight: 600;
-      font-size: 1rem;
+      font-size: 0.95rem;
       padding: 0.75rem 1.3rem;
-      border-radius: 5px;
+      border-radius: 4px;
       cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
     }}
-    button.success {{ background: #059669; border-color: #10b981; }}
+    button:hover {{ background: #6b1329; }}
+    button.success {{ background: #083823; border-color: #22ff88; color: #e2fff0; }}
+    button.success:hover {{ background: #0d5233; }}
     .alert {{
       margin-top: 1rem;
       padding: 0.9rem 1.1rem;
       border-radius: 4px;
       border: 1px solid #7f1d1d;
-      border-left: 3px solid #ef4444;
-      background: #1d1012;
+      border-left: 3px solid #ff3355;
+      background: #1d0c12;
       color: #fecaca;
+      animation: fadeSlideIn 0.2s ease-out;
+    }}
+    #locked-view {{
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }}
+    #locked-view.view-exit {{
+      opacity: 0;
+      transform: translateY(-10px) scale(0.985);
+    }}
+    .decrypt-panel {{
+      border: 1px solid #22ff88;
+      background: #04090c;
+      border-radius: 4px;
+      padding: 1.35rem 1.5rem;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      animation: fadeSlideIn 0.2s ease-out;
+    }}
+    .decrypt-steps {{ display: flex; flex-direction: column; gap: 0.4rem; color: #22ff88; font-size: 0.92rem; margin-bottom: 1rem; }}
+    .decrypt-step {{ opacity: 0; animation: fadeSlideIn 0.2s ease forwards; }}
+    .decrypt-track {{ height: 7px; background: #0b181f; border: 1px solid #15333a; overflow: hidden; }}
+    .decrypt-fill {{ height: 100%; width: 0%; background: linear-gradient(90deg, #22ff88, #00e5ff); animation: barFill 0.95s ease-out forwards; }}
+    .unlock-hero {{
+      text-align: center;
+      border-bottom: 1px solid rgba(34, 255, 136, 0.3);
+      padding-bottom: 1.25rem;
+      animation: stampIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
     }}
     .letter {{
-      background: #161b24;
-      border: 1px solid #252d3b;
-      border-left: 3px solid #f59e0b;
-      border-radius: 5px;
+      background: #0b141c;
+      border: 1px solid #15333a;
+      border-left: 3px solid #ffb000;
+      border-radius: 4px;
       padding: 1.65rem 1.85rem;
       white-space: pre-wrap;
       font-size: 1.18rem;
       line-height: 1.75;
       margin: 1.5rem 0;
+      opacity: 0;
+      animation: fadeSlideIn 0.4s ease 0.16s forwards;
     }}
     .gallery {{
       display: grid;
@@ -358,22 +429,37 @@ INDEX_HTML = r"""<!doctype html>
       margin: 1.5rem 0;
     }}
     .photo-card {{
-      background: #161b24;
-      border: 1px solid #252d3b;
-      border-radius: 5px;
+      background: #0b141c;
+      border: 1px solid #15333a;
+      border-radius: 4px;
       overflow: hidden;
       cursor: pointer;
+      opacity: 0;
+      animation: fadeSlideIn 0.38s ease forwards;
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }}
+    .photo-card:hover {{ transform: translateY(-2px); border-color: #22ff88; }}
     .photo-card img {{ width: 100%; height: 230px; object-fit: cover; display: block; }}
     .photo-caption {{ padding: 0.8rem 1rem; font-size: 0.98rem; }}
     .summary {{
-      background: #07090d;
-      border: 1px solid #252d3b;
-      border-radius: 5px;
+      background: #030709;
+      border: 1px solid #15333a;
+      border-radius: 4px;
       padding: 1rem 1.2rem;
-      color: #8b97a8;
+      color: #7aa3a8;
       white-space: pre-wrap;
       font-size: 0.92rem;
+    }}
+    @keyframes fadeSlideIn {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+    @keyframes stampIn {{ from {{ opacity: 0; transform: scale(0.95); }} to {{ opacity: 1; transform: scale(1); }} }}
+    @keyframes barFill {{ from {{ width: 0%; }} to {{ width: 100%; }} }}
+    @keyframes pulseBeacon {{ 0%, 100% {{ opacity: 1; }} 50% {{ opacity: 0.4; }} }}
+    @keyframes glitchShake {{
+      0%, 100% {{ transform: translateX(0); }}
+      20% {{ transform: translateX(-6px); }}
+      40% {{ transform: translateX(6px); }}
+      60% {{ transform: translateX(-4px); }}
+      80% {{ transform: translateX(4px); }}
     }}
   </style>
 </head>
@@ -385,6 +471,9 @@ INDEX_HTML = r"""<!doctype html>
     </div>
     <section class="box" id="vault-box">
       <div id="locked-view">
+        <div class="wave-frame">
+          <canvas id="locker-wave" width="960" height="64" aria-label="Vault lock status monitor"></canvas>
+        </div>
 <pre class="banner">
  _   _    _    ____ _  _______ ____  __  __    _    _   _
 | | | |  / \\  / ___| |/ / ____|  _ \\|  \\/  |  / \\  | \\ | |
@@ -393,17 +482,17 @@ INDEX_HTML = r"""<!doctype html>
 |_| |_/_/   \\_\\____|_|\\_\\_____|_| \\_\\_|  |_/_/   \\_\\_| \\_|
       EXFILTRATED BIRTHDAY GIFT LOCKER | PORT {port}
 </pre>
-        <h1 style="color:#fca5a5; margin-bottom:0.4rem;">STATUS: LOCKED (Brenden's {age_label}Birthday Gift Archive)</h1>
+        <h1 style="color:#ff8fa3; margin-bottom:0.4rem;">STATUS: LOCKED (Brenden's {age_label}Birthday Gift Archive)</h1>
         <p style="color:#d6b4b8; margin-top:0;">
           The stolen gift archive and birthday message are sealed inside <code>vault.enc.json</code>.
         </p>
 
-        <div style="border-top:1px solid #5c1a1e; padding-top:1rem; margin-top:1.25rem;">
+        <div style="border-top:1px solid #5c1a2a; padding-top:1rem; margin-top:1.25rem;">
           <strong>[DEBUG_TRACE] SLOPPY ATTACKER BASE64 LEAK:</strong>
           <div class="token-box" id="stage3-b64">{k3_b64}</div>
         </div>
 
-        <div style="border-top:1px solid #5c1a1e; padding-top:1.25rem; margin-top:1.25rem;">
+        <div style="border-top:1px solid #5c1a2a; padding-top:1.25rem; margin-top:1.25rem;">
           <label for="vault-pw"><strong>locker@rogue-node:~$ unlock --password</strong></label>
           <div class="unlock-row">
             <input id="vault-pw" type="text" autocomplete="off" spellcheck="false" placeholder="Enter cracked vault master password..." />
@@ -413,11 +502,49 @@ INDEX_HTML = r"""<!doctype html>
         </div>
       </div>
 
+      <div id="decrypt-overlay" class="decrypt-panel" hidden></div>
       <div id="unlocked-view" hidden></div>
     </section>
   </main>
 
   <script>
+    let waveAnimId = 0;
+    (function startLockerWave() {{
+      const canvas = document.getElementById("locker-wave");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const pts = new Array(72).fill(0.5);
+      let tick = 0;
+      function frame() {{
+        tick += 1;
+        if (tick % 2 === 0) {{
+          pts.shift();
+          pts.push(0.5 + Math.sin(tick * 0.22) * 0.22 + (Math.random() - 0.5) * 0.16);
+        }}
+        ctx.fillStyle = "#050203";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "rgba(255, 51, 85, 0.16)";
+        ctx.beginPath();
+        ctx.moveTo(0, 32);
+        ctx.lineTo(canvas.width, 32);
+        ctx.stroke();
+        ctx.strokeStyle = "#ff3355";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i += 1) {{
+          const x = (i / (pts.length - 1)) * canvas.width;
+          const y = pts[i] * canvas.height;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }}
+        ctx.stroke();
+        ctx.fillStyle = "#ff8fa3";
+        ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+        ctx.fillText("VAULT SEAL: LOCKED // AES-HMAC GUARD ACTIVE", 12, 18);
+        waveAnimId = requestAnimationFrame(frame);
+      }}
+      frame();
+    }})();
+
     function esc(text) {{
       return String(text)
         .replace(/&/g, "&amp;")
@@ -429,19 +556,19 @@ INDEX_HTML = r"""<!doctype html>
 
     function saveCaseFile(vault) {{
       const photosMarkup = vault.photos.map((p) =>
-        `<figure style="margin:0;background:#182230;border:1px solid #2a3647;border-radius:12px;overflow:hidden;">` +
+        `<figure style="margin:0;background:#0b141c;border:1px solid #15333a;border-radius:4px;overflow:hidden;">` +
         `<img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" style="width:100%;display:block;" />` +
-        `<figcaption style="padding:12px 16px;font-size:16px;color:#eef3f8;">${{esc(p.caption)}}</figcaption></figure>`
+        `<figcaption style="padding:12px 16px;font-size:16px;color:#e2f7f2;">${{esc(p.caption)}}</figcaption></figure>`
       ).join("\\n");
       const html = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>CASE-2026-KUNTAL</title></head>` +
-        `<body style="margin:0;background:#0b0f14;color:#eef3f8;font-family:'Segoe UI',sans-serif;padding:32px;line-height:1.65;">` +
+        `<body style="margin:0;background:#050a0d;color:#e2f7f2;font-family:'Segoe UI',sans-serif;padding:32px;line-height:1.65;">` +
         `<main style="max-width:960px;margin:0 auto;">` +
-        `<h1 style="color:#3fb950;font-size:40px;margin-bottom:6px;">${{esc(vault.headline)}}</h1>` +
-        `<p style="font-size:22px;color:#9fb0c4;margin-top:0;">${{esc(vault.subtitle)}}</p>` +
-        `<div style="background:#141e2a;border:1px solid #f2cc60;border-radius:14px;padding:24px;white-space:pre-wrap;font-size:19px;">${{esc(vault.giftMessage)}}</div>` +
+        `<h1 style="color:#22ff88;font-size:40px;margin-bottom:6px;">${{esc(vault.headline)}}</h1>` +
+        `<p style="font-size:22px;color:#7aa3a8;margin-top:0;">${{esc(vault.subtitle)}}</p>` +
+        `<div style="background:#0b141c;border:1px solid #ffb000;border-radius:6px;padding:24px;white-space:pre-wrap;font-size:19px;">${{esc(vault.giftMessage)}}</div>` +
         `<h2 style="margin-top:32px;">Recovered Birthday Album</h2>` +
         `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;">${{photosMarkup}}</div>` +
-        `<pre style="margin-top:32px;background:#070b10;padding:16px;border-radius:10px;color:#9fb0c4;white-space:pre-wrap;">${{esc(vault.caseSummary)}}</pre>` +
+        `<pre style="margin-top:32px;background:#030709;padding:16px;border-radius:6px;color:#7aa3a8;white-space:pre-wrap;">${{esc(vault.caseSummary)}}</pre>` +
         `</main></body></html>`;
       const blob = new Blob([html], {{ type: "text/html;charset=utf-8" }});
       const url = URL.createObjectURL(blob);
@@ -456,13 +583,22 @@ INDEX_HTML = r"""<!doctype html>
 
     function openLightbox(photo) {{
       const bg = document.createElement("div");
-      bg.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.82);display:grid;place-items:center;padding:1.5rem;z-index:99;";
-      bg.innerHTML = `<div style="max-width:920px;width:100%;background:#121923;border:2px solid #2a3647;border-radius:16px;padding:1.5rem;text-align:center;">` +
-        `<img src="${{photo.dataUrl}}" alt="${{esc(photo.caption)}}" style="max-width:100%;max-height:75vh;border-radius:10px;display:block;margin:0 auto 1rem;" />` +
-        `<p>${{esc(photo.caption)}}</p><button type="button" id="lb-close">Close</button></div>`;
-      bg.addEventListener("click", (ev) => {{ if (ev.target === bg) bg.remove(); }});
-      bg.querySelector("#lb-close").addEventListener("click", () => bg.remove());
+      bg.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.86);display:grid;place-items:center;padding:1.5rem;z-index:99;animation:fadeSlideIn 0.2s ease-out;";
+      bg.innerHTML = `<div style="max-width:920px;width:100%;background:#070d12;border:1px solid #22ff88;border-radius:4px;padding:1.5rem;text-align:center;">` +
+        `<img src="${{photo.dataUrl}}" alt="${{esc(photo.caption)}}" style="max-width:100%;max-height:75vh;border-radius:4px;display:block;margin:0 auto 1rem;" />` +
+        `<p>${{esc(photo.caption)}}</p><button type="button" class="success" id="lb-close">Close</button></div>`;
+      const close = () => {{ bg.style.opacity = "0"; bg.style.transition = "opacity 0.18s ease"; setTimeout(() => bg.remove(), 180); }};
+      bg.addEventListener("click", (ev) => {{ if (ev.target === bg) close(); }});
+      bg.querySelector("#lb-close").addEventListener("click", close);
       document.body.appendChild(bg);
+    }}
+
+    function triggerBoxShake() {{
+      const box = document.getElementById("vault-box");
+      if (!box) return;
+      box.classList.remove("shake");
+      void box.offsetWidth;
+      box.classList.add("shake");
     }}
 
     async function unlockVault() {{
@@ -471,6 +607,7 @@ INDEX_HTML = r"""<!doctype html>
       if (pw.trim().toLowerCase() === "kuntal_is_cheating") {{
         err.textContent = "[IDS ALERT] Attempted admin bypass detected. Do the actual forensics, Kuntal.";
         err.hidden = false;
+        triggerBoxShake();
         return;
       }}
       err.hidden = true;
@@ -483,25 +620,49 @@ INDEX_HTML = r"""<!doctype html>
       if (!res.ok || !data.ok) {{
         err.textContent = data.error || "Invalid vault password.";
         err.hidden = false;
+        triggerBoxShake();
         return;
       }}
+
       const vault = data.vault;
+      const lockedView = document.getElementById("locked-view");
+      const decryptOverlay = document.getElementById("decrypt-overlay");
+      const unlocked = document.getElementById("unlocked-view");
+      const box = document.getElementById("vault-box");
       const strip = document.getElementById("c2-strip");
+
+      if (waveAnimId) cancelAnimationFrame(waveAnimId);
+      lockedView.classList.add("view-exit");
+      await new Promise((r) => setTimeout(r, 320));
+      lockedView.hidden = true;
+
+      decryptOverlay.hidden = false;
+      decryptOverlay.innerHTML =
+        `<div class="decrypt-steps">` +
+        `<div class="decrypt-step" style="animation-delay:0.05s;">[KDF] PBKDF2-HMAC-SHA256 (150,000 ROUNDS) ... OK</div>` +
+        `<div class="decrypt-step" style="animation-delay:0.28s;">[MAC] HMAC-SHA256 AUTH TAG ... VERIFIED</div>` +
+        `<div class="decrypt-step" style="animation-delay:0.52s;">[DEC] STREAMING VAULT ARCHIVE ... COMPLETE</div>` +
+        `<div class="decrypt-step" style="animation-delay:0.75s;color:#00e5ff;">[SYS] VAULT UNSEALED</div>` +
+        `</div><div class="decrypt-track"><div class="decrypt-fill"></div></div>`;
+
+      await new Promise((r) => setTimeout(r, 1020));
+      decryptOverlay.hidden = true;
+
+      document.body.classList.add("unlocked");
       if (strip) {{
         strip.classList.add("unlocked");
         strip.innerHTML = `<span>LOCKER DECRYPTED // PORT {port}</span><span>STATUS: INCIDENT CLOSED</span>`;
       }}
-      document.getElementById("vault-box").classList.add("unlocked");
-      document.getElementById("locked-view").hidden = true;
-      const unlocked = document.getElementById("unlocked-view");
+      box.classList.add("unlocked");
+
       unlocked.hidden = false;
       unlocked.innerHTML =
-        `<div style="text-align:center;border-bottom:2px solid rgba(63,185,80,0.35);padding-bottom:1.25rem;">` +
-        `<h1 style="color:#3fb950;font-size:2.75rem;margin:0 0 0.35rem;">${{esc(vault.headline)}}</h1>` +
-        `<p style="font-size:1.5rem;margin:0;">${{esc(vault.subtitle)}}</p></div>` +
+        `<div class="unlock-hero">` +
+        `<h1 style="color:#22ff88;font-size:2.75rem;margin:0 0 0.35rem;">${{esc(vault.headline)}}</h1>` +
+        `<p style="font-size:1.5rem;margin:0;color:#e2f7f2;">${{esc(vault.subtitle)}}</p></div>` +
         `<div class="letter">${{esc(vault.giftMessage)}}</div>` +
         `<div class="gallery">${{vault.photos.map((p, i) =>
-          `<div class="photo-card" data-idx="${{i}}"><img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" /><div class="photo-caption">${{esc(p.caption)}}</div></div>`
+          `<div class="photo-card" data-idx="${{i}}" style="animation-delay:${{0.28 + i * 0.1}}s;"><img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" /><div class="photo-caption">${{esc(p.caption)}}</div></div>`
         ).join("")}}</div>` +
         `<div style="margin-bottom:1rem;"><button type="button" class="success" id="btn-save-case">Save case file</button></div>` +
         `<pre class="summary">${{esc(vault.caseSummary)}}</pre>`;

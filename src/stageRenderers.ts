@@ -1,3 +1,13 @@
+import {
+  highlightYaraRule,
+  renderStage1ScannerSvg,
+  renderStage4ComparatorSvg,
+  renderStage5HexDump,
+  renderStage6PemViewer,
+  renderStage6TrustChainSvg,
+  renderStage7LoopbackSvg,
+  renderSuspectAvatarSvg
+} from "./cyberVisuals.ts";
 import type {
   AlbumPhoto,
   Stage1Payload,
@@ -9,6 +19,20 @@ import type {
   Stage7Payload,
   Stage8Payload
 } from "./types.ts";
+
+function renderHudStrip(
+  cells: Array<{ label: string; value: string; tone?: "alert" | "ok" }>
+): string {
+  return `<div class="hud-dispatch-strip">${cells
+    .map(
+      (c) => `
+      <div class="hud-cell">
+        <div class="hud-cell-label">${escapeHtml(c.label)}</div>
+        <div class="hud-cell-value ${c.tone ?? ""}">${escapeHtml(c.value)}</div>
+      </div>`
+    )
+    .join("")}</div>`;
+}
 
 export function escapeHtml(text: string): string {
   return text
@@ -48,8 +72,17 @@ export function bindCopyButton(btn: HTMLButtonElement | null, textToCopy: string
 }
 
 export function renderStage0Body(): string {
+  const hud = renderHudStrip([
+    { label: "Incident ID", value: "CASE-2026-KUNTAL" },
+    { label: "Protected Asset", value: "Brenden's 32nd Gift" },
+    { label: "Segment Status", value: "EXFIL DETECTED", tone: "alert" }
+  ]);
   return `
     <h2>Stage 0: The Alert</h2>
+    ${hud}
+    <div class="cyber-visual-frame">
+      <canvas id="stage0-waveform" width="680" height="124" aria-label="Live LAN packet waveform"></canvas>
+    </div>
     <p>Brenden's 32nd birthday gift was phished off the family staging share and locked inside an encrypted vault on a rogue server on your local network.</p>
     <p>Use this SOC Incident Console as your forensic workbench to trace the rogue server and crack its vault password.</p>
     <p>Enter the recovered <code>ACCESS_KEY</code> below to decrypt Stage 1.</p>
@@ -57,16 +90,34 @@ export function renderStage0Body(): string {
 }
 
 export function renderStage1(container: HTMLElement, payload: Stage1Payload): void {
+  const hud = renderHudStrip([
+    { label: "Attack Vector", value: "SMTP Phishing" },
+    { label: "Target Gateway", value: "Gmail / Headers" },
+    { label: "Triage Status", value: "ACTIVE", tone: "alert" }
+  ]);
   container.innerHTML = `
     <h2>Stage 1: Phishing Triage</h2>
+    ${hud}
+    <div class="cyber-visual-frame">
+      ${renderStage1ScannerSvg()}
+    </div>
     <p>Has a suspicious email landed in your Gmail inbox recently?</p>
     <p>${escapeHtml(payload.objective)}</p>
   `;
 }
 
 export function renderStage2(container: HTMLElement, payload: Stage2Payload): void {
+  const hud = renderHudStrip([
+    { label: "Recon Mode", value: "LAN Service Scan" },
+    { label: "Target Scope", value: "High TCP Ports" },
+    { label: "Intel Leak", value: "Base64 Token", tone: "ok" }
+  ]);
   container.innerHTML = `
     <h2>Stage 2: Live Network Reconnaissance</h2>
+    ${hud}
+    <div class="cyber-visual-frame">
+      <canvas id="stage2-radar" width="680" height="164" aria-label="Tactical LAN radar sweep"></canvas>
+    </div>
     <p>${escapeHtml(payload.brief)}</p>
   `;
 }
@@ -166,10 +217,16 @@ export function renderStage4(
 ): void {
   const filesHtml = payload.files
     .map(
-      (f) => `
-      <div class="tile">
-        <h3>${escapeHtml(f.label)}</h3>
-        <p style="color: var(--muted); font-size: 0.95rem;">${escapeHtml(f.description)}</p>
+      (f, idx) => `
+      <div class="evidence-card">
+        <div>
+          <div class="evidence-top">
+            <span>EXHIBIT 0${idx + 1}</span>
+            <span>PDF // AUDIT</span>
+          </div>
+          <h3>${escapeHtml(f.label)}</h3>
+          <p style="color: var(--muted); font-size: 0.92rem; margin: 0.35rem 0 0;">${escapeHtml(f.description)}</p>
+        </div>
         <a class="btn primary" href="${escapeHtml(f.url)}" download="${escapeHtml(f.filename)}">
           Download ${escapeHtml(f.filename)}
         </a>
@@ -188,6 +245,9 @@ export function renderStage4(
 
   container.innerHTML = `
     <h2>Stage 4: Integrity Check</h2>
+    <div class="cyber-visual-frame">
+      ${renderStage4ComparatorSvg(alreadySolved)}
+    </div>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="file-grid">${filesHtml}</div>
     <p>Find the two files the vendor flagged, open both on screen to prove them wrong, and submit the <strong>first 8 characters of the second flagged file's SHA-256 hash</strong> below.</p>
@@ -213,7 +273,7 @@ export function renderStage5(
     <h2>Stage 5: "Military-Grade" Encryption</h2>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="callout warn"><strong>${escapeHtml(payload.vendorClaim)}</strong></div>
-    <div class="code-block">${escapeHtml(payload.hexBlob)}</div>
+    ${renderStage5HexDump(payload.hexBlob)}
     <div class="tabs" style="margin-top: 1rem;">
       <button type="button" class="btn primary" id="btn-copy-hex">Copy Hex Payload</button>
       <a class="btn" href="${escapeHtml(payload.binUrl)}" download="stage5-vault.bin">Download stage5-vault.bin</a>
@@ -226,8 +286,11 @@ export function renderStage5(
 export function renderStage6(container: HTMLElement, payload: Stage6Payload): void {
   container.innerHTML = `
     <h2>Stage 6: Bad Certificate (PKI Forensics)</h2>
+    <div class="cyber-visual-frame">
+      ${renderStage6TrustChainSvg()}
+    </div>
     <p>${escapeHtml(payload.brief)}</p>
-    <div class="code-block">${escapeHtml(payload.pemText)}</div>
+    ${renderStage6PemViewer(payload.pemText)}
     <div class="tabs" style="margin-top: 1rem;">
       <button type="button" class="btn primary" id="btn-copy-pem">Copy PEM Certificate</button>
       <a class="btn" href="${escapeHtml(payload.pemUrl)}" download="stage6-cert.pem">Download stage6-cert.pem</a>
@@ -246,21 +309,29 @@ export function renderStage7(
     .map(
       (s, idx) => `
       <button type="button" class="suspect-btn" data-suspect="${escapeHtml(s.name)}">
-        <div class="dossier-tag">SUSPECT #0${idx + 1}</div>
-        <div class="suspect-name">${escapeHtml(s.name)}</div>
-        <div class="suspect-role">${escapeHtml(s.role)}</div>
-        <div style="color: var(--muted); font-size: 0.95rem;">Alibi: ${escapeHtml(s.alibi)}</div>
+        <div class="suspect-header">
+          ${renderSuspectAvatarSvg(s.id)}
+          <div>
+            <div class="dossier-tag">SUSPECT #0${idx + 1}</div>
+            <div class="suspect-name">${escapeHtml(s.name)}</div>
+            <div class="suspect-role">${escapeHtml(s.role)}</div>
+          </div>
+        </div>
+        <div style="color: var(--muted); font-size: 0.92rem;">Alibi: ${escapeHtml(s.alibi)}</div>
       </button>`
     )
     .join("");
 
   container.innerHTML = `
     <h2>Stage 7: Unmask the Attacker</h2>
+    <div class="cyber-visual-frame">
+      ${renderStage7LoopbackSvg()}
+    </div>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="callout">
       <strong>Observed Origin IP:</strong> <code>${escapeHtml(payload.sourceIpObserved)}</code>
     </div>
-    <div class="code-block">${escapeHtml(payload.yaraRule)}</div>
+    <div class="code-block">${highlightYaraRule(payload.yaraRule)}</div>
     <h3>Suspect Lineup: Click the True Threat Actor</h3>
     <div class="suspect-grid">${suspectsHtml}</div>
   `;

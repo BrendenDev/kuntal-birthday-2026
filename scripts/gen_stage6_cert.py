@@ -1,4 +1,4 @@
-"""Generate Stage 6 bogus X.509 PEM certificate issued by 'Trust Me Bro CA' (1969-1970)."""
+"""Generate Stage 6 3-certificate PEM bundle hiding the bogus 1969 'Trust Me Bro CA' cert."""
 
 from __future__ import annotations
 
@@ -49,6 +49,90 @@ def main() -> None:
         (tmp_dir / "index.txt").write_text("", encoding="utf-8")
         (tmp_dir / "serial").write_text("1000\n", encoding="utf-8")
 
+        # 1. Clean HomeLab Intermediate CA + clean decoy leaf cert (shown first by `openssl x509`).
+        homelab_cnf = tmp_dir / "homelab.cnf"
+        homelab_cnf.write_text(
+            """[ req ]
+prompt = no
+distinguished_name = dn
+req_extensions = v3_req
+
+[ dn ]
+C = US
+O = HomeLab Network Ops
+OU = Edge TLS Listener
+CN = gateway.homelab.local
+
+[ v3_req ]
+basicConstraints = CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+subjectAltName = @alt_names
+
+[ alt_names ]
+DNS.1 = gateway.homelab.local
+DNS.2 = proxy.homelab.local
+""",
+            encoding="utf-8",
+        )
+
+        ext_leaf_cnf = tmp_dir / "ext_leaf.cnf"
+        ext_leaf_cnf.write_text(
+            """basicConstraints = CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+subjectAltName = DNS:gateway.homelab.local,DNS:proxy.homelab.local
+""",
+            encoding="utf-8",
+        )
+
+        run_openssl(openssl, ["genrsa", "-out", "homelab_ca.key", "2048"], tmp_dir)
+        run_openssl(
+            openssl,
+            [
+                "req",
+                "-new",
+                "-x509",
+                "-key",
+                "homelab_ca.key",
+                "-days",
+                "1825",
+                "-subj",
+                "/C=US/O=HomeLab Network Ops/CN=HomeLab Intermediate CA",
+                "-out",
+                "homelab_ca.crt",
+            ],
+            tmp_dir,
+        )
+
+        run_openssl(openssl, ["genrsa", "-out", "decoy_leaf.key", "2048"], tmp_dir)
+        run_openssl(
+            openssl,
+            ["req", "-new", "-key", "decoy_leaf.key", "-config", "homelab.cnf", "-out", "decoy_leaf.csr"],
+            tmp_dir,
+        )
+        run_openssl(
+            openssl,
+            [
+                "x509",
+                "-req",
+                "-in",
+                "decoy_leaf.csr",
+                "-CA",
+                "homelab_ca.crt",
+                "-CAkey",
+                "homelab_ca.key",
+                "-CAcreateserial",
+                "-days",
+                "730",
+                "-sha256",
+                "-extfile",
+                "ext_leaf.cnf",
+                "-out",
+                "decoy_leaf.crt",
+            ],
+            tmp_dir,
+        )
+
+        # 2. Rogue 1969-1970 cert signed by ephemeral Trust Me Bro Root CA (no "Security Token" label).
         ca_cnf = tmp_dir / "ca.cnf"
         ca_cnf.write_text(
             f"""[ ca ]
@@ -80,7 +164,7 @@ req_extensions = v3_req
 [ dn ]
 C = US
 O = Definitely Legit Vendor Corp
-OU = Security Token ({k7})
+OU = Totally Normal Operations
 CN = portal.birthday-incident.invalid
 
 [ v3_req ]
@@ -95,7 +179,6 @@ DNS.2 = {k7}.trustmebro.invalid
             encoding="utf-8",
         )
 
-        # Generate ephemeral CA key + cert (never written to workspace).
         run_openssl(openssl, ["genrsa", "-out", "ca.key", "2048"], tmp_dir)
         run_openssl(
             openssl,
@@ -115,15 +198,12 @@ DNS.2 = {k7}.trustmebro.invalid
             tmp_dir,
         )
 
-        # Generate leaf key + CSR.
         run_openssl(openssl, ["genrsa", "-out", "leaf.key", "2048"], tmp_dir)
         run_openssl(
             openssl,
             ["req", "-new", "-key", "leaf.key", "-config", "ca.cnf", "-out", "leaf.csr"],
             tmp_dir,
         )
-
-        # Sign with explicit 1969-01-01 to 1970-01-01 UTCTime dates.
         run_openssl(
             openssl,
             [
@@ -143,19 +223,25 @@ DNS.2 = {k7}.trustmebro.invalid
             tmp_dir,
         )
 
-        cert_text = run_openssl(openssl, ["x509", "-in", "leaf.crt", "-text", "-noout"], tmp_dir)
-        assert "Trust Me Bro CA" in cert_text, "Issuer missing Trust Me Bro CA"
-        assert "1969" in cert_text and "1970" in cert_text, "Validity must span 1969-1970"
-        assert k7 in cert_text, "Hidden k7 missing from certificate text"
+        decoy_text = run_openssl(openssl, ["x509", "-in", "decoy_leaf.crt", "-text", "-noout"], tmp_dir)
+        rogue_text = run_openssl(openssl, ["x509", "-in", "leaf.crt", "-text", "-noout"], tmp_dir)
 
-        run_openssl(
-            openssl,
-            ["x509", "-in", "leaf.crt", "-outform", "PEM", "-out", str(out_path)],
-            tmp_dir,
-        )
+        assert k7 not in decoy_text and "Trust Me Bro CA" not in decoy_text
+        assert "Trust Me Bro CA" in rogue_text
+        assert "1969" in rogue_text and "1970" in rogue_text
+        assert k7 in rogue_text
+        assert "Security Token" not in rogue_text
+
+        cert1_pem = run_openssl(openssl, ["x509", "-in", "decoy_leaf.crt", "-outform", "PEM"], tmp_dir)
+        cert2_pem = run_openssl(openssl, ["x509", "-in", "leaf.crt", "-outform", "PEM"], tmp_dir)
+        cert3_pem = run_openssl(openssl, ["x509", "-in", "homelab_ca.crt", "-outform", "PEM"], tmp_dir)
+
+        bundle_pem = cert1_pem.strip() + "\n" + cert2_pem.strip() + "\n" + cert3_pem.strip() + "\n"
+        assert bundle_pem.count("-----BEGIN CERTIFICATE-----") == 3
+        out_path.write_text(bundle_pem, encoding="utf-8")
 
     print(f"[gen_stage6_cert] Using config: {cfg_path.name}")
-    print(f"[gen_stage6_cert] Wrote {out_path}")
+    print(f"[gen_stage6_cert] Wrote 3-cert bundle to {out_path}")
 
 
 if __name__ == "__main__":

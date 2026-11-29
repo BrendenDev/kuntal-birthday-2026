@@ -2,6 +2,15 @@ import "./styles.css";
 import { IDS_ALERT_MESSAGE, initAntiCheeseDefenses, isAdminBypassBait } from "./antiCheese.ts";
 import { decryptStage, normalizeKey, type EncryptedBundle } from "./crypto.ts";
 import {
+  cleanupActiveVisuals,
+  maybeRunBootOverlay,
+  startSidebarTelemetry,
+  startStage0Waveform,
+  startStage2Radar,
+  triggerAccessDeniedFx,
+  triggerUnlockSweep
+} from "./cyberVisuals.ts";
+import {
   escapeHtml,
   renderStage0Body,
   renderStage1,
@@ -57,6 +66,7 @@ interface AppState {
   unlocked: Map<number, AnyStagePayload>;
   attempts: Map<number, SavedAttempt>;
   activeStage: number;
+  justUnlockedStage: number | null;
   revealedToolkit: Set<number>;
   stageEnteredAt: number;
   errorBanner: string;
@@ -73,6 +83,7 @@ const state: AppState = {
   unlocked: new Map(),
   attempts: new Map(),
   activeStage: 0,
+  justUnlockedStage: null,
   revealedToolkit: new Set(),
   stageEnteredAt: Date.now(),
   errorBanner: "",
@@ -227,6 +238,7 @@ async function attemptUnlock(
     pushTerminal("[IDS ALERT] Attempted admin bypass blocked by SOC sensor.");
     pushAudit("ALERT", "IDS triggered: admin_bypass_token ('kuntal_is_cheating') submitted.");
     render(true);
+    triggerAccessDeniedFx(document.querySelector(".soc-terminal"));
     return false;
   }
 
@@ -237,6 +249,7 @@ async function attemptUnlock(
     const payload = await decryptStage<AnyStagePayload>(record, rawInput, isOverride);
     state.unlocked.set(targetStage, payload);
     state.activeStage = targetStage;
+    state.justUnlockedStage = targetStage;
     state.stageEnteredAt = Date.now();
     state.errorBanner = "";
     saveAttempt({ stage: targetStage, key: rawInput, isOverride });
@@ -266,6 +279,7 @@ async function attemptUnlock(
       pushAudit("WARN", `Failed key/attribution attempt for Stage ${targetStage}.`);
     }
     render(true);
+    triggerAccessDeniedFx(document.querySelector(".soc-terminal"));
     return false;
   }
 }
@@ -312,13 +326,17 @@ function handleTerminalCommand(targetStage: number, rawInput: string): void {
 }
 
 function render(focusTerminal = false): void {
+  cleanupActiveVisuals();
   const app = document.querySelector<HTMLElement>("#app");
   if (!app) return;
 
   const isGameNight = state.activeStage === 3;
+  const isRecovered = state.activeStage === 8;
   document.body.classList.toggle("theme-gamenight", isGameNight);
+  document.body.classList.toggle("theme-recovered", isRecovered);
 
   const isClosed = state.unlocked.has(8);
+  const clearedBlocks = "#".repeat(state.unlocked.size) + "-".repeat(8 - state.unlocked.size);
   const nextStage = state.activeStage + 1;
   const canUnlockNext = state.activeStage < 8 && !state.unlocked.has(nextStage);
 
@@ -435,11 +453,23 @@ function render(focusTerminal = false): void {
         <aside class="playbook-rail">
           <h2 class="rail-title">IR Playbook</h2>
           <nav class="progress-strip" aria-label="Incident stages">${pillsHtml}</nav>
+          <div class="telemetry-widget">
+            <div class="telemetry-title">
+              <span>PKT STREAM</span>
+              <span>${isClosed ? "IDLE" : "LIVE"}</span>
+            </div>
+            <canvas class="telemetry-canvas" id="sidebar-telemetry" width="215" height="64"></canvas>
+            <div class="telemetry-ascii">CHAIN [${clearedBlocks}] ${state.unlocked.size}/8</div>
+            <div class="telemetry-meta">
+              <span>KDF: PBKDF2-SHA256</span>
+              <span>CIPHER: AES-256-GCM</span>
+            </div>
+          </div>
         </aside>
 
         <div class="soc-main">
           ${errorHtml}
-          <main class="card">
+          <main class="card stage-enter">
             <div id="stage-body"></div>
             ${unlockPromptHtml}
             ${toolkitHtml}
@@ -514,6 +544,25 @@ function render(focusTerminal = false): void {
     } else if (s === 8 && payload) {
       renderStage8(body, payload as Stage8Payload, openLightbox);
     }
+  }
+
+  if (!isGameNight) {
+    const sidebarCanvas = app.querySelector<HTMLCanvasElement>("#sidebar-telemetry");
+    if (sidebarCanvas) {
+      startSidebarTelemetry(sidebarCanvas, isClosed);
+    }
+    if (state.activeStage === 0) {
+      const stage0Canvas = app.querySelector<HTMLCanvasElement>("#stage0-waveform");
+      if (stage0Canvas) startStage0Waveform(stage0Canvas);
+    } else if (state.activeStage === 2) {
+      const stage2Canvas = app.querySelector<HTMLCanvasElement>("#stage2-radar");
+      if (stage2Canvas) startStage2Radar(stage2Canvas);
+    }
+  }
+
+  if (state.justUnlockedStage === state.activeStage) {
+    state.justUnlockedStage = null;
+    triggerUnlockSweep(app.querySelector<HTMLElement>(".card"));
   }
 
   const keyInput = app.querySelector<HTMLInputElement>("#stage-key-input");
@@ -603,6 +652,9 @@ async function boot(): Promise<void> {
     state.activeStage = highestUnlockedStage();
   }
   render();
+  if (state.unlocked.size === 0) {
+    maybeRunBootOverlay();
+  }
 }
 
 void boot();

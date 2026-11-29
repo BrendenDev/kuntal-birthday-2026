@@ -313,8 +313,8 @@ function buildStagePayloads(config) {
 
   const stage6 = {
     brief:
-      "The rogue vault server presented a wildly suspicious X.509 certificate for its TLS listener. " +
-      "Inspect the certificate fields and extensions to extract the hidden Stage 7 unlock token.",
+      "The rogue vault server presented a suspicious TLS certificate bundle. " +
+      "Inspect the full chain to find the rogue certificate and extract the hidden Stage 7 unlock token.",
     pemText: readAssetText("public/assets/stage6-cert.pem"),
     pemUrl: "./assets/stage6-cert.pem",
     tools: [
@@ -326,7 +326,7 @@ function buildStagePayloads(config) {
       {
         name: "OpenSSL X.509 Parser",
         syntax: "openssl x509 -in stage6-cert.pem -text -noout",
-        note: "Dumps Issuer, Validity dates, Subject OU, and X509v3 Subject Alternative Name."
+        note: "Parses X.509 certificate fields and extensions."
       },
       {
         name: "Nmap Heartbleed Script",
@@ -518,7 +518,7 @@ async function main() {
 | Stage 4 (INTEGRITY) | Auto-derived after confirming all 5 Yes/No trivia cards | \`${normalizedKeys.k4}\` |
 | Stage 5 (CRYPTO) | First 8 hex chars of audit-03.pdf SHA-256 | \`${normalizedKeys.k5}\` |
 | Stage 6 (TRUST) | CyberChef XOR Brute Force on \`stage5-vault.bin\` | \`${normalizedKeys.k6}\` |
-| Stage 7 (ATTRIBUTION) | SAN DNS / OU inside \`stage6-cert.pem\` | \`${normalizedKeys.k7}\` |
+| Stage 7 (ATTRIBUTION) | Cert #2 (Trust Me Bro CA, 1969) SAN inside 3-cert \`stage6-cert.pem\` bundle | \`${normalizedKeys.k7}\` |
 | Stage 8 (RECOVERY) | Click threat actor suspect card (\`${config.threatActorName || config.hostName || "Vijay"}\`) | \`${normalizedKeys.k8}\` |
 `;
   fs.writeFileSync(path.join(ROOT_DIR, "host_cheat_sheet.md"), cheatSheet, "utf8");
