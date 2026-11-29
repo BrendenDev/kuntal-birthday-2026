@@ -314,7 +314,7 @@ function buildStagePayloads(config) {
   const stage6 = {
     brief:
       "The rogue vault server presented a suspicious TLS certificate bundle. " +
-      "Inspect the full chain to find the rogue certificate and extract the hidden Stage 7 unlock token.",
+      "Inspect the full chain, find the rogue certificate, and submit the subdomain prefix (before the first dot) of its extra DNS entry.",
     pemText: readAssetText("public/assets/stage6-cert.pem"),
     pemUrl: "./assets/stage6-cert.pem",
     tools: [

@@ -109,137 +109,104 @@ export function triggerAccessDeniedFx(terminal: HTMLElement | null): void {
   }, 480);
 }
 
-export function startSidebarTelemetry(canvas: HTMLCanvasElement, isClosed: boolean): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const w = canvas.width;
-  const h = canvas.height;
-  const points = new Array<number>(48).fill(0.5);
-  let tick = 0;
-
-  const drawFrame = () => {
-    tick += 1;
-    if (tick % 3 === 0 || prefersReducedMotion()) {
-      points.shift();
-      if (isClosed) {
-        points.push(0.5 + Math.sin(tick * 0.12) * 0.04);
-      } else {
-        const spike = tick % 29 === 0 ? 0.36 : 0;
-        const val = 0.52 + Math.sin(tick * 0.25) * 0.16 + (Math.random() - 0.5) * 0.18 - spike;
-        points.push(Math.max(0.1, Math.min(0.9, val)));
-      }
-    }
-
-    ctx.fillStyle = "#04080b";
-    ctx.fillRect(0, 0, w, h);
-
-    // Grid lines
-    ctx.strokeStyle = "rgba(0, 229, 255, 0.12)";
-    ctx.lineWidth = 1;
-    for (let y = 16; y < h; y += 16) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-    for (let x = 28; x < w; x += 28) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-
-    // Waveform
-    const strokeColor = isClosed ? "#22ff88" : "#00e5ff";
-    ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = 1.75;
-    ctx.beginPath();
-    for (let i = 0; i < points.length; i += 1) {
-      const px = (i / (points.length - 1)) * w;
-      const py = points[i] * h;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-
-    // Subtle fill below line
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.fillStyle = isClosed ? "rgba(34, 255, 136, 0.1)" : "rgba(0, 229, 255, 0.1)";
-    ctx.fill();
-
-    if (!prefersReducedMotion()) {
-      activeLoops.push(requestAnimationFrame(drawFrame));
-    }
-  };
-
-  drawFrame();
-}
-
 export function startStage0Waveform(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
   const w = canvas.width;
   const h = canvas.height;
-  const samples = new Array<number>(96).fill(0);
-  let tick = 0;
+  const baseLine = h - 22;
 
-  const drawFrame = () => {
-    tick += 1;
-    samples.shift();
-    const isAnomaly = tick % 90 >= 40 && tick % 90 <= 46;
-    const val = isAnomaly
-      ? (tick % 2 === 0 ? 1 : -1) * (0.65 + Math.random() * 0.25)
-      : (Math.random() - 0.5) * 0.24 + Math.sin(tick * 0.18) * 0.08;
-    samples.push(val);
+  // Deterministic 44-packet capture timeline matching evidence.pcap (noisy decoys + mid-capture ICMP burst)
+  const bars = Array.from({ length: 44 }, (_, idx) => {
+    if (idx === 20 || idx === 21) {
+      return { kind: "ICMP" as const, height: idx === 20 ? 0.78 : 0.62 };
+    }
+    if (idx >= 36) {
+      return { kind: "UDP" as const, height: 0.22 + ((idx * 7) % 10) * 0.015 };
+    }
+    const kind = idx % 3 === 0 ? ("DNS" as const) : idx % 2 === 0 ? ("HTTP" as const) : ("UDP" as const);
+    return { kind, height: 0.24 + ((idx * 13) % 11) * 0.024 };
+  });
+
+  let sweepX = 16;
+  const startTime = performance.now();
+
+  const drawFrame = (now: number) => {
+    if (!prefersReducedMotion()) {
+      const elapsed = ((now - startTime) % 7000) / 7000;
+      sweepX = 16 + elapsed * (w - 32);
+    }
 
     ctx.fillStyle = "#030709";
     ctx.fillRect(0, 0, w, h);
 
-    // Reference grid
+    // Subtle horizontal grid + baseline
     ctx.strokeStyle = "rgba(34, 255, 136, 0.1)";
     ctx.lineWidth = 1;
-    for (let y = 24; y < h; y += 24) {
+    for (let y = 26; y < baseLine; y += 22) {
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
+      ctx.moveTo(14, y);
+      ctx.lineTo(w - 14, y);
       ctx.stroke();
     }
-    for (let x = 48; x < w; x += 48) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-
-    const mid = h / 2;
-    ctx.strokeStyle = isAnomaly ? "#ff3355" : "#22ff88";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(0, 229, 255, 0.25)";
     ctx.beginPath();
-    for (let i = 0; i < samples.length; i += 1) {
-      const px = (i / (samples.length - 1)) * w;
-      const py = mid + samples[i] * (h * 0.42);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
+    ctx.moveTo(14, baseLine);
+    ctx.lineTo(w - 14, baseLine);
     ctx.stroke();
 
-    // HUD labels
+    // Packet bars
+    const usableW = w - 36;
+    const step = usableW / bars.length;
+    const barW = Math.max(5, step - 4);
+    for (let i = 0; i < bars.length; i += 1) {
+      const bar = bars[i];
+      const bx = 18 + i * step;
+      const bh = bar.height * (baseLine - 28);
+      const by = baseLine - bh;
+      const nearSweep = Math.abs(bx - sweepX) < 20;
+
+      if (bar.kind === "ICMP") {
+        ctx.fillStyle = nearSweep ? "#ff6680" : "#ff3355";
+      } else if (bar.kind === "DNS") {
+        ctx.fillStyle = nearSweep ? "#66f2ff" : "rgba(0, 229, 255, 0.55)";
+      } else if (bar.kind === "HTTP") {
+        ctx.fillStyle = nearSweep ? "#66ffaa" : "rgba(34, 255, 136, 0.48)";
+      } else {
+        ctx.fillStyle = nearSweep ? "#94b8c4" : "rgba(122, 163, 168, 0.35)";
+      }
+      ctx.fillRect(bx, by, barW, bh);
+    }
+
+    // Slow playhead sweep cursor
+    if (!prefersReducedMotion()) {
+      ctx.strokeStyle = "rgba(34, 255, 136, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sweepX, 24);
+      ctx.lineTo(sweepX, baseLine);
+      ctx.stroke();
+    }
+
+    // Header & legend
     ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
     ctx.fillStyle = "#00e5ff";
-    ctx.fillText("LAN SEGMENT: 10.42.0.0/24", 12, 18);
-    ctx.fillStyle = isAnomaly ? "#ff3355" : "#8aa6b2";
-    ctx.fillText(isAnomaly ? "ANOMALY: ICMP EXFIL BURST" : "BASELINE: IOT TELEMETRY", w - 205, 18);
+    ctx.fillText("CAPTURE: evidence.pcap (44 PKTS)", 14, 17);
+    ctx.fillStyle = "#ff3355";
+    ctx.fillText("ANOMALY: MID-CAPTURE ICMP", w - 188, 17);
+
+    ctx.fillStyle = "#7aa3a8";
+    ctx.fillText("DNS / HTTP / UDP NOISE", 14, h - 6);
+    ctx.fillStyle = "#ff8fa3";
+    ctx.fillText("ICMP EXFIL SPIKE", w / 2 - 48, h - 6);
 
     if (!prefersReducedMotion()) {
       activeLoops.push(requestAnimationFrame(drawFrame));
     }
   };
 
-  drawFrame();
+  drawFrame(startTime);
 }
 
 export function startStage2Radar(canvas: HTMLCanvasElement): void {

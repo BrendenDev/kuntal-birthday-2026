@@ -394,51 +394,6 @@ body.theme-gamenight .step-pill.active {
   opacity: 0.85;
 }
 
-/* Sidebar Telemetry Widget */
-.telemetry-widget {
-  margin-top: 0.95rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--border);
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-
-body.theme-gamenight .telemetry-widget {
-  display: none;
-}
-
-.telemetry-title {
-  display: flex;
-  justify-content: space-between;
-  color: var(--phosphor);
-  font-weight: 700;
-  margin-bottom: 0.45rem;
-}
-
-.telemetry-canvas {
-  width: 100%;
-  height: 64px;
-  display: block;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: #04080b;
-  margin-bottom: 0.55rem;
-}
-
-.telemetry-ascii {
-  color: var(--accent);
-  margin-bottom: 0.35rem;
-  letter-spacing: 0.02em;
-}
-
-.telemetry-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  color: var(--muted);
-}
-
 .soc-main {
   display: flex;
   flex-direction: column;

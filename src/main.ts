@@ -4,7 +4,6 @@ import { decryptStage, normalizeKey, type EncryptedBundle } from "./crypto.ts";
 import {
   cleanupActiveVisuals,
   maybeRunBootOverlay,
-  startSidebarTelemetry,
   startStage0Waveform,
   startStage2Radar,
   triggerAccessDeniedFx,
@@ -336,7 +335,6 @@ function render(focusTerminal = false): void {
   document.body.classList.toggle("theme-recovered", isRecovered);
 
   const isClosed = state.unlocked.has(8);
-  const clearedBlocks = "#".repeat(state.unlocked.size) + "-".repeat(8 - state.unlocked.size);
   const nextStage = state.activeStage + 1;
   const canUnlockNext = state.activeStage < 8 && !state.unlocked.has(nextStage);
 
@@ -453,18 +451,6 @@ function render(focusTerminal = false): void {
         <aside class="playbook-rail">
           <h2 class="rail-title">IR Playbook</h2>
           <nav class="progress-strip" aria-label="Incident stages">${pillsHtml}</nav>
-          <div class="telemetry-widget">
-            <div class="telemetry-title">
-              <span>PKT STREAM</span>
-              <span>${isClosed ? "IDLE" : "LIVE"}</span>
-            </div>
-            <canvas class="telemetry-canvas" id="sidebar-telemetry" width="215" height="64"></canvas>
-            <div class="telemetry-ascii">CHAIN [${clearedBlocks}] ${state.unlocked.size}/8</div>
-            <div class="telemetry-meta">
-              <span>KDF: PBKDF2-SHA256</span>
-              <span>CIPHER: AES-256-GCM</span>
-            </div>
-          </div>
         </aside>
 
         <div class="soc-main">
@@ -547,10 +533,6 @@ function render(focusTerminal = false): void {
   }
 
   if (!isGameNight) {
-    const sidebarCanvas = app.querySelector<HTMLCanvasElement>("#sidebar-telemetry");
-    if (sidebarCanvas) {
-      startSidebarTelemetry(sidebarCanvas, isClosed);
-    }
     if (state.activeStage === 0) {
       const stage0Canvas = app.querySelector<HTMLCanvasElement>("#stage0-waveform");
       if (stage0Canvas) startStage0Waveform(stage0Canvas);
