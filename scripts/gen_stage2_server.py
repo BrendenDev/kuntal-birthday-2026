@@ -236,6 +236,7 @@ import json
 import mimetypes
 import re
 import secrets
+import socket
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1217,18 +1218,30 @@ def make_decoy_handler(server_banner: str, content_type: str, body: str):
     return DecoyHandler
 
 
+def get_lan_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return str(s.getsockname()[0])
+    except OSError:
+        return ""
+
+
 if __name__ == "__main__":
+    lan_ip = get_lan_ip()
     for dport, (banner, ctype, dbody) in DECOY_PORTS.items():
         if dport == PORT:
             continue
         try:
             srv = ThreadingHTTPServer(("0.0.0.0", dport), make_decoy_handler(banner, ctype, dbody))
             threading.Thread(target=srv.serve_forever, daemon=True).start()
-            print(f"[decoy-server] Listening on http://0.0.0.0:{{dport}} ({{banner}})")
+            print(f"[decoy-server] Listening on http://localhost:{{dport}} ({{banner}})")
         except OSError as exc:
             print(f"[decoy-server] Skipping decoy port {{dport}}: {{exc}}")
 
-    print(f"[vault-server] Listening on http://0.0.0.0:{{PORT}} (serving locked vault)")
+    print(f"[vault-server] Open locally at:  http://localhost:{{PORT}}")
+    if lan_ip:
+        print(f"[vault-server] LAN / remote URL: http://{{lan_ip}}:{{PORT}}")
     ThreadingHTTPServer(("0.0.0.0", PORT), VaultHandler).serve_forever()
 '''
 
