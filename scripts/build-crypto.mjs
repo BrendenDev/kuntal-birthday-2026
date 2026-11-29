@@ -323,29 +323,7 @@ function buildStagePayloads(config) {
       "Analyze the ciphertext below (or download the raw `.bin`) and crack it.",
     vendorClaim: "CIPHER SUITE: AES-4096-MILITARY-GRADE-TURBO-EDITION (Patent Pending)",
     hexBlob: readAssetHex("public/assets/stage5-vault.bin"),
-    binUrl: "./assets/stage5-vault.bin",
-    tools: [
-      {
-        name: "CyberChef — XOR Brute Force",
-        syntax: "From Hex -> XOR Brute Force (Key length: 1)",
-        note: "Paste the hex blob into CyberChef and inspect readable ASCII output."
-      },
-      {
-        name: "Python Single-Byte XOR",
-        syntax: "python -c \"d=open('stage5-vault.bin','rb').read(); print([bytes(b^k for b in d) for k in range(256) if b'STAGE' in bytes(b^k for b in d)])\"",
-        note: "Brute-forces all 256 single-byte XOR keys locally."
-      },
-      {
-        name: "Hashcat",
-        syntax: "hashcat -m 0 -a 3 stage5-vault.bin ?a?a?a?a",
-        note: "GPU password-hash cracking against raw digest lists."
-      },
-      {
-        name: "Ghidra Headless",
-        syntax: "analyzeHeadless ./proj Demo -import stage5-vault.bin",
-        note: "Decompiles compiled ELF/PE machine code binaries."
-      }
-    ]
+    binUrl: "./assets/stage5-vault.bin"
   };
 
   const stage6 = {

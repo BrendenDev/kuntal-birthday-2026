@@ -14,8 +14,7 @@ def main() -> None:
     plaintext = (
         "VENDOR_CRYPTO_HEADER: AES-4096-MILITARY-GRADE-TURBO-EDITION // "
         "REAL_CIPHER: SINGLE_BYTE_XOR // "
-        f"STAGE_6_KEY: {k6} // "
-        "NOTE: Nice CyberChef XOR Brute Force, Kuntal."
+        f"STAGE_6_KEY: {k6}"
     ).encode("utf-8")
 
     cipher = bytes(b ^ XOR_KEY for b in plaintext)
