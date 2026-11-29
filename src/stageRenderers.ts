@@ -187,10 +187,10 @@ export function renderStage4(
     : "";
 
   container.innerHTML = `
-    <h2>Stage 4: Integrity Check (The SHA-1 Collision)</h2>
+    <h2>Stage 4: Integrity Check</h2>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="file-grid">${filesHtml}</div>
-    <p>Submit the <strong>first 8 hex characters</strong> of the matching SHA-1 digest below.</p>
+    <p>Find the two flagged files, open both on screen to prove the vendor wrong, and submit the <strong>first 8 hex characters of the second flagged file's SHA-256 digest</strong> below.</p>
     ${debriefHtml}
   `;
 }

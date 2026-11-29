@@ -257,42 +257,48 @@ function buildStagePayloads(config) {
 
   const stage4 = {
     brief:
-      "We intercepted three audit PDFs from the attacker's vault server (`document-a.pdf`, `document-b.pdf`, and `document-c.pdf`). " +
-      "A third-party vendor swears two of them are identical because their SHA-1 hashes match. Inspect the files and find the discrepancy.",
+      "We pulled four audit PDFs from the attacker's staging server. " +
+      "A third-party vendor ran their legacy integrity check, found two files with identical digests, and closed the ticket as harmless duplicates.",
     files: [
       {
-        label: "Suspect File A",
-        filename: "document-a.pdf",
-        url: "./assets/document-a.pdf",
-        description: "Intercepted vendor contract revision A"
+        label: "Audit File 01",
+        filename: "audit-01.pdf",
+        url: "./assets/audit-01.pdf",
+        description: "Staging archive document 01"
       },
       {
-        label: "Suspect File B",
-        filename: "document-b.pdf",
-        url: "./assets/document-b.pdf",
-        description: "Intercepted vendor contract revision B"
+        label: "Audit File 02",
+        filename: "audit-02.pdf",
+        url: "./assets/audit-02.pdf",
+        description: "Staging archive document 02"
       },
       {
-        label: "Suspect File C",
-        filename: "document-c.pdf",
-        url: "./assets/document-c.pdf",
-        description: "Independent control receipt C"
+        label: "Audit File 03",
+        filename: "audit-03.pdf",
+        url: "./assets/audit-03.pdf",
+        description: "Staging archive document 03"
+      },
+      {
+        label: "Audit File 04",
+        filename: "audit-04.pdf",
+        url: "./assets/audit-04.pdf",
+        description: "Staging archive document 04"
       }
     ],
     debriefTitle: "2017 Google / CWI SHAttered Attack Verified",
     debriefBody:
-      "Those first two files are the real 2017 Google & CWI Amsterdam SHAttered PDFs, the first practical SHA-1 collision ever published. " +
+      "Those two colliding files (audit-01.pdf and audit-03.pdf) are the real 2017 Google & CWI Amsterdam SHAttered PDFs, the first practical SHA-1 collision ever published. " +
       "Same SHA-1 digest, completely different SHA-256 digests and visual content.",
     vendorQuote: "Vendor SOC response: \"Hash matches, closing ticket.\"",
     tools: [
       {
         name: "Binwalk",
-        syntax: "binwalk -e document-c.pdf",
+        syntax: "binwalk -e audit-04.pdf",
         note: "Scans binary files for embedded firmware images and archives."
       },
       {
         name: "ExifTool",
-        syntax: "exiftool document-a.pdf document-b.pdf",
+        syntax: "exiftool audit-01.pdf audit-02.pdf",
         note: "Reads embedded XMP and PDF document metadata tags."
       },
       {
@@ -517,7 +523,7 @@ async function main() {
 | Stage 2 (RECON) | Un-spoofed RTLO attachment filename (\`%E2%80%AE\` removed) | \`${normalizedKeys.k2}\` |
 | Stage 3 (VERIFY) | Base64 on \`http://${config.dummyLaptopIp}:${config.dummyLaptopPort}\` | \`${normalizedKeys.k3}\` |
 | Stage 4 (INTEGRITY) | Auto-derived after confirming all 5 Yes/No trivia cards | \`${normalizedKeys.k4}\` |
-| Stage 5 (CRYPTO) | First 8 hex chars of shared SHAttered SHA-1 | \`${normalizedKeys.k5}\` |
+| Stage 5 (CRYPTO) | First 8 hex chars of audit-03.pdf SHA-256 | \`${normalizedKeys.k5}\` |
 | Stage 6 (TRUST) | CyberChef XOR Brute Force on \`stage5-vault.bin\` | \`${normalizedKeys.k6}\` |
 | Stage 7 (ATTRIBUTION) | SAN DNS / OU inside \`stage6-cert.pem\` | \`${normalizedKeys.k7}\` |
 | Stage 8 (RECOVERY) | Click threat actor suspect card (\`${config.threatActorName || config.hostName || "Vijay"}\`) | \`${normalizedKeys.k8}\` |
