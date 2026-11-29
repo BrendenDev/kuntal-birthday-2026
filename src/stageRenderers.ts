@@ -60,13 +60,12 @@ export function renderStage1(container: HTMLElement, payload: Stage1Payload): vo
   container.innerHTML = `
     <h2>Stage 1: Phishing Triage</h2>
     <div class="callout">
-      <strong>Check Your Real Gmail Inbox:</strong> The threat actor fired a phishing email straight to your Gmail with the subject:<br/>
+      <strong>Check Your Gmail Inbox:</strong> A suspicious message landed in your inbox with the subject:<br/>
       <code>${escapeHtml(payload.subject)}</code><br/>
-      <span style="color: var(--muted); font-size: 0.95rem;">(Check Spam/Promotions if you don't see it in Primary, then open <strong>More (&vellip;) &rarr; Show original</strong>.)</span>
+      <span style="color: var(--muted); font-size: 0.95rem;">(Check Spam or Promotions if it isn't in Primary.)</span>
     </div>
     <div class="callout warn">
-      <strong>Mission Objectives:</strong><br/>
-      ${escapeHtml(payload.attackerIpNote)}
+      <strong>Objective:</strong> ${escapeHtml(payload.attackerIpNote)}
     </div>
     <div style="margin: 1rem 0;">
       <button type="button" class="btn ghost" id="btn-toggle-eml-backup">

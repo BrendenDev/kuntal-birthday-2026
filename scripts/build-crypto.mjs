@@ -169,44 +169,42 @@ function buildStagePayloads(config) {
   const rawHeaders = [
     `Return-Path: <gaben@steam-rewards-legit.invalid>`,
     `Received: from attacker-laptop.local ([${ip}]) by mx.google.com with ESMTPS id KUNTAL-2026`,
-    `From: "Gabe Newell (Steam Rewards)" <gaben@steam-rewards-legit.invalid>`,
+    `From: "Gabe Newell" <gaben@steam-rewards-legit.invalid>`,
     `To: "Kuntal" <kuntal@gmail.com>`,
-    `Subject: URGENT: Hey friend! Claim Your $500 Steam Wallet Gift Card from Gabe Newell!`,
+    `Subject: Hey friend! $500 Steam Wallet Gift Card from Gabe Newell`,
     `Date: Sat, 28 Nov 2026 18:24:11 -0700`,
     `X-Mailer: Hackerman Pro v1.0 (Unregistered Shareware)`,
-    `X-Originating-Subnet: ${ip} (Rogue Internal Staging Node)`,
+    `X-Originating-Subnet: ${ip}`,
     `X-Payload-Filename: Steam_Gift_Card_Codes_%E2%80%AErcs.exe`,
     `MIME-Version: 1.0`,
-    `Content-Type: multipart/mixed; boundary="BOUNDARY-STEAM-2026"`,
-    ``,
-    `--BOUNDARY-STEAM-2026`,
     `Content-Type: text/plain; charset="utf-8"`,
     ``,
-    `Hey friend! It's me, Gabe Newell. Click Steam_Gift_Card_Codes_\u202ercs.exe for $500 Steam credit!`,
+    `Hey friend,`,
     ``,
-    `--BOUNDARY-STEAM-2026`,
-    `Content-Type: text/plain; name="Steam_Voucher_Terms.txt"`,
-    `Content-Disposition: attachment; filename="Steam_Voucher_Terms.txt"`,
+    `It's me, Gabe Newell. Wishing you a happy birthday!`,
     ``,
-    `Note for SOC Responders: Gmail blocks raw .exe attachments, so inspect X-Payload-Filename and X-Originating-Subnet in Show original.`,
-    `--BOUNDARY-STEAM-2026--`
+    `To celebrate, I wanted to send you a $500 Steam Wallet gift card.`,
+    `Claim file staged for pickup: Steam_Gift_Card_Codes_\u202ercs.exe`,
+    ``,
+    `Best,`,
+    `Gabe Newell`
   ].join("\n");
 
   const stage1 = {
-    subject: "URGENT: Hey friend! Claim Your $500 Steam Wallet Gift Card from Gabe Newell!",
-    from: "Gabe Newell (Steam Rewards) <gaben@steam-rewards-legit.invalid>",
+    subject: "Hey friend! $500 Steam Wallet Gift Card from Gabe Newell",
+    from: "Gabe Newell <gaben@steam-rewards-legit.invalid>",
     to: "Kuntal <kuntal@gmail.com>",
     date: "Sat, 28 Nov 2026 18:24:11 -0700",
     xMailer: "Hackerman Pro v1.0 (Unregistered Shareware)",
     spoofedAttachmentDisplay: "Steam_Gift_Card_Codes_\u202ercs.exe",
     emailBody:
       "Hey friend,\n\n" +
-      "It's me, Gabe Newell, CEO of Valve. I saw you are celebrating your birthday today " +
-      "and wanted to personally send you a $500 STEAM WALLET GIFT CARD (plus totally-real Half-Life 3 beta access)!\n\n" +
-      "Inspect the raw SMTP headers (`Show original` in Gmail) to recover the rogue subnet IP and the un-spoofed payload filename.",
+      "It's me, Gabe Newell. Wishing you a happy birthday!\n\n" +
+      "To celebrate, I wanted to send you a $500 Steam Wallet gift card.",
     rawHeaders,
     emlContent: rawHeaders,
-    attackerIpNote: `Save the rogue subnet IP from X-Originating-Subnet (${ip}) for Stage 2, and strip the %E2%80%AE RTLO sequence from X-Payload-Filename to unlock Stage 2.`,
+    attackerIpNote:
+      "Triage the suspicious email as you would a real phishing report and submit the true payload filename to unlock Stage 2.",
     tools: [
       {
         name: "Gmail — Show Original",
@@ -215,7 +213,7 @@ function buildStagePayloads(config) {
       },
       {
         name: "Python Unicode / URL Decoder",
-        syntax: "python -c \"import urllib.parse; print(ascii(urllib.parse.unquote('Steam_Gift_Card_Codes_%E2%80%AErcs.exe')))\"",
+        syntax: "python -c \"import urllib.parse; print(ascii(urllib.parse.unquote('<encoded_string>')))\"",
         note: "Reveals hidden BiDi control characters such as \\u202e (RTLO)."
       },
       {
