@@ -163,39 +163,32 @@ function readAssetText(relPath) {
   return fs.readFileSync(fullPath, "utf8");
 }
 
+function formatOrdinal(raw) {
+  const text = String(raw || "").trim();
+  const num = Number.parseInt(text, 10);
+  if (!text || !Number.isFinite(num) || String(num) !== text) return "";
+  const mod100 = num % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+  switch (num % 10) {
+    case 1:
+      return `${num}st`;
+    case 2:
+      return `${num}nd`;
+    case 3:
+      return `${num}rd`;
+    default:
+      return `${num}th`;
+  }
+}
+
 function buildStagePayloads(config) {
   const ip = config.dummyLaptopIp;
   const port = Number(config.dummyLaptopPort || 31337);
-  const ageNote = config.kuntalAge ? ` (Birthday #${config.kuntalAge})` : "";
-
-  const rawHeaders = [
-    `Return-Path: <gaben@steam-rewards-legit.invalid>`,
-    `Received: from attacker-laptop.local ([${ip}]) by mx.google.com with ESMTPS id KUNTAL-2026`,
-    `From: "Gabe Newell" <gaben@steam-rewards-legit.invalid>`,
-    `To: "Kuntal" <kuntal@gmail.com>`,
-    `Subject: Hey friend! $500 Steam Wallet Gift Card from Gabe Newell`,
-    `Date: Sat, 28 Nov 2026 18:24:11 -0700`,
-    `X-Mailer: Hackerman Pro v1.0 (Unregistered Shareware)`,
-    `X-Originating-Subnet: ${ip}`,
-    `X-Payload-Filename: Steam_Gift_Card_Codes_%E2%80%AErcs.exe`,
-    `MIME-Version: 1.0`,
-    `Content-Type: text/plain; charset="utf-8"`,
-    ``,
-    `Hey friend,`,
-    ``,
-    `It's me, Gabe Newell. Wishing you a happy birthday!`,
-    ``,
-    `To celebrate, I wanted to send you a $500 Steam Wallet gift card.`,
-    `Claim file staged for pickup: Steam_Gift_Card_Codes_\u202ercs.exe`,
-    ``,
-    `Best,`,
-    `Gabe Newell`
-  ].join("\n");
+  const ageOrdinal = formatOrdinal(config.kuntalAge);
 
   const stage1 = {
-    subject: "Hey friend! $500 Steam Wallet Gift Card from Gabe Newell",
     objective:
-      "Triage the suspicious email as you would a real phishing report and submit the true payload filename to unlock Stage 2.",
+      "Triage any suspicious emails and submit the true payload filename for our service to analyze.",
     tools: [
       {
         name: "Volatility 3",
@@ -210,7 +203,7 @@ function buildStagePayloads(config) {
       {
         name: "Gmail: Show Original",
         syntax: "Open email -> More (⋮) -> Show original",
-        note: "Displays raw SMTP headers including X-Mailer, X-Originating-Subnet, and X-Payload-Filename."
+        note: "Displays raw SMTP headers."
       },
       {
         name: "Python Unicode / URL Decoder",
@@ -222,7 +215,7 @@ function buildStagePayloads(config) {
 
   const stage2 = {
     brief:
-      "Nice catch on the RTLO spoofing! The phishing headers include the rogue vault server holding Brenden's gift. " +
+      "Nice catch on the RTLO spoofing! The phishing email included something phishy that points to the rogue vault server holding Brenden's gift. " +
       "Scan the host and locate any open ports on the vault service. Word is there is a sloppy Base64 debug leak.",
     tools: [
       {
@@ -258,7 +251,7 @@ function buildStagePayloads(config) {
   const stage4 = {
     brief:
       "We pulled four audit PDFs from the attacker's staging server. " +
-      "A third-party vendor ran their legacy integrity check, found two files with identical digests, and closed the ticket as harmless duplicates.",
+      "A third-party vendor ran their legacy integrity check, saw two files with matching hashes, and closed the ticket as harmless duplicates.",
     files: [
       {
         label: "Audit File 01",
@@ -288,7 +281,7 @@ function buildStagePayloads(config) {
     debriefTitle: "2017 Google / CWI SHAttered Attack Verified",
     debriefBody:
       "Those two colliding files (audit-01.pdf and audit-03.pdf) are the real 2017 Google & CWI Amsterdam SHAttered PDFs, the first practical SHA-1 collision ever published. " +
-      "Same SHA-1 digest, completely different SHA-256 digests and visual content.",
+      "Same SHA-1 hash, completely different SHA-256 hashes and visual content.",
     vendorQuote: "Vendor SOC response: \"Hash matches, closing ticket.\"",
     tools: [
       {
@@ -304,7 +297,7 @@ function buildStagePayloads(config) {
       {
         name: "sha1sum",
         syntax: "sha1sum <file>",
-        note: "Computes the SHA-1 digest of a single file (PowerShell: Get-FileHash <file> -Algorithm SHA1)."
+        note: "Computes the SHA-1 hash of a single file (PowerShell: Get-FileHash <file> -Algorithm SHA1)."
       }
     ]
   };
@@ -426,7 +419,7 @@ function buildStagePayloads(config) {
 
   const stage8 = {
     headline: "INCIDENT CLOSED.",
-    subtitle: `Happy Birthday${ageNote}, Kuntal!`,
+    subtitle: ageOrdinal ? `Happy ${ageOrdinal} Birthday, Kuntal!` : "Happy Birthday, Kuntal!",
     vaultPassword,
     vaultUrl,
     giftMessage: loadGiftMessage(config),

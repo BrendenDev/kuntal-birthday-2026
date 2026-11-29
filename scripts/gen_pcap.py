@@ -148,6 +148,16 @@ def build_icmp_echo(icmp_type: int, ident: int, seq: int, payload: bytes) -> byt
     return struct.pack("!BBHHH", icmp_type, 0, csum, ident, seq) + payload
 
 
+def format_ordinal(raw: object) -> str:
+    text = str(raw or "").strip()
+    if not text.isdigit():
+        return ""
+    num = int(text)
+    if 11 <= (num % 100) <= 13:
+        return f"{num}th"
+    return f"{num}" + {1: "st", 2: "nd", 3: "rd"}.get(num % 10, "th")
+
+
 def write_pcap(path: Path, packets: list[tuple[float, bytes]]) -> None:
     """Write a standard little-endian libpcap capture file."""
     global_header = struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
@@ -164,6 +174,8 @@ def main() -> None:
     cfg, cfg_path = load_host_config()
     case_url = cfg["caseUrl"]
     k1 = cfg["keys"]["k1"]
+    age_ordinal = format_ordinal(cfg.get("kuntalAge", ""))
+    gift_phrase = f"a {age_ordinal} birthday gift" if age_ordinal else "a birthday gift"
 
     usb_dir = ROOT_DIR / "usb-kit"
     usb_dir.mkdir(parents=True, exist_ok=True)
@@ -389,7 +401,7 @@ FROM:     Family SOC Dispatch
 SUBJECT:  Exfiltration of Brenden's Birthday Gift
 
 SUMMARY:
-Brenden prepared a birthday gift and personal message for you.
+Brenden prepared {gift_phrase} and personal message for you.
 Minutes ago, an unknown threat actor inside the local network
 phished the package off the staging share and locked it inside an
 encrypted vault on a rogue server on your LAN.

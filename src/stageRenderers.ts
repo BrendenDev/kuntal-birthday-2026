@@ -50,7 +50,7 @@ export function bindCopyButton(btn: HTMLButtonElement | null, textToCopy: string
 export function renderStage0Body(): string {
   return `
     <h2>Stage 0: The Alert</h2>
-    <p>Brenden's birthday gift was phished off the family staging share and locked inside an encrypted vault on a rogue server on your local network.</p>
+    <p>Brenden's 32nd birthday gift was phished off the family staging share and locked inside an encrypted vault on a rogue server on your local network.</p>
     <p>Use this SOC Incident Console as your forensic workbench to trace the rogue server and crack its vault password.</p>
     <p>Enter the recovered <code>ACCESS_KEY</code> below to decrypt Stage 1.</p>
   `;
@@ -59,7 +59,7 @@ export function renderStage0Body(): string {
 export function renderStage1(container: HTMLElement, payload: Stage1Payload): void {
   container.innerHTML = `
     <h2>Stage 1: Phishing Triage</h2>
-    <p>A suspicious email landed in your Gmail inbox with the subject <code>${escapeHtml(payload.subject)}</code> (check Spam or Promotions if it is not in Primary).</p>
+    <p>Has a suspicious email landed in your Gmail inbox recently?</p>
     <p>${escapeHtml(payload.objective)}</p>
   `;
 }
@@ -190,7 +190,7 @@ export function renderStage4(
     <h2>Stage 4: Integrity Check</h2>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="file-grid">${filesHtml}</div>
-    <p>Find the two flagged files, open both on screen to prove the vendor wrong, and submit the <strong>first 8 hex characters of the second flagged file's SHA-256 digest</strong> below.</p>
+    <p>Find the two files the vendor flagged, open both on screen to prove them wrong, and submit the <strong>first 8 characters of the second flagged file's SHA-256 hash</strong> below.</p>
     ${debriefHtml}
   `;
 }
@@ -323,7 +323,7 @@ export function renderStage8(
   container.innerHTML = `
     <div class="reveal-hero">
       <h2>VAULT PASSWORD CRACKED!</h2>
-      <p style="font-size: 1.35rem; margin: 0;">Attribution confirmed. Use the recovered master password below to unlock Brenden's birthday gift on the rogue server.</p>
+      <p style="font-size: 1.35rem; margin: 0;">Attribution confirmed. Use the recovered master password below to unlock Brenden's 32nd birthday gift on the rogue server.</p>
     </div>
 
     <div class="callout success">

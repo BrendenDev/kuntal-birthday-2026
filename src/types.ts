@@ -9,7 +9,6 @@ export interface StageToolkit {
 }
 
 export interface Stage1Payload extends StageToolkit {
-  subject: string;
   objective: string;
 }
 

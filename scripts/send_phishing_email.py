@@ -19,10 +19,21 @@ from config_loader import ROOT_DIR, load_host_config
 SUBJECT = "Hey friend! $500 Steam Wallet Gift Card from Gabe Newell"
 
 
+def format_ordinal(raw: object) -> str:
+    text = str(raw or "").strip()
+    if not text.isdigit():
+        return ""
+    num = int(text)
+    if 11 <= (num % 100) <= 13:
+        return f"{num}th"
+    return f"{num}" + {1: "st", 2: "nd", 3: "rd"}.get(num % 10, "th")
+
+
 def build_phishing_message(
     sender: str,
     recipient: str,
     dummy_ip: str,
+    age_ordinal: str = "",
 ) -> EmailMessage:
     msg = EmailMessage()
     msg["From"] = f"Gabe Newell <{sender}>"
@@ -35,10 +46,15 @@ def build_phishing_message(
     msg["X-Payload-Filename"] = "Steam_Gift_Card_Codes_%E2%80%AErcs.exe"
 
     spoofed_display = "Steam_Gift_Card_Codes_\u202ercs.exe"
+    birthday_greeting = (
+        f"Wishing you a happy {age_ordinal} birthday!"
+        if age_ordinal
+        else "Wishing you a happy birthday!"
+    )
 
     text_body = (
         "Hey friend,\n\n"
-        "It's me, Gabe Newell. Wishing you a happy birthday!\n\n"
+        f"It's me, Gabe Newell. {birthday_greeting}\n\n"
         "To celebrate, I wanted to send you a $500 Steam Wallet gift card.\n"
         f"Claim file staged for pickup: {spoofed_display}\n\n"
         "Best,\n"
@@ -50,7 +66,7 @@ def build_phishing_message(
 <body style="font-family: Arial, sans-serif; background: #14181f; color: #eef3f8; padding: 24px;">
   <div style="max-width: 640px; margin: 0 auto; background: #1b2838; border: 2px solid #66c0f4; border-radius: 12px; padding: 24px;">
     <h2 style="margin-top: 0; color: #66c0f4;">Hey friend!</h2>
-    <p>It's me, <strong>Gabe Newell</strong>. Wishing you a happy birthday!</p>
+    <p>It's me, <strong>Gabe Newell</strong>. {birthday_greeting}</p>
     <p>
       To celebrate, I wanted to send you a <strong>$500 Steam Wallet gift card</strong>.
     </p>
@@ -80,7 +96,8 @@ def main() -> None:
 
     cfg, cfg_path = load_host_config()
     dummy_ip = cfg["dummyLaptopIp"]
-    msg = build_phishing_message(args.sender, args.to, dummy_ip)
+    age_ordinal = format_ordinal(cfg.get("kuntalAge", ""))
+    msg = build_phishing_message(args.sender, args.to, dummy_ip, age_ordinal)
 
     if args.dry_run:
         out_path = ROOT_DIR / "usb-kit" / "phishing_email_preview.eml"

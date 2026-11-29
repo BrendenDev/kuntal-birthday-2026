@@ -23,6 +23,16 @@ SUPPORTED_IMAGE_MIMES = {
 }
 
 
+def format_ordinal(raw: object) -> str:
+    text = str(raw or "").strip()
+    if not text.isdigit():
+        return ""
+    num = int(text)
+    if 11 <= (num % 100) <= 13:
+        return f"{num}th"
+    return f"{num}" + {1: "st", 2: "nd", 3: "rd"}.get(num % 10, "th")
+
+
 def normalize_key(raw: str) -> str:
     return re.sub(r"\s+", "-", raw.strip().lower())
 
@@ -160,7 +170,8 @@ def decrypt_vault(envelope: dict, password: str) -> dict:
     return json.loads(plaintext.decode("utf-8"))
 
 
-def build_server_script(port: int, k3_b64: str) -> str:
+def build_server_script(port: int, k3_b64: str, age_ordinal: str = "") -> str:
+    age_label = f"{age_ordinal} " if age_ordinal else ""
     return f'''"""Stage 2 & Stage 8 Dummy Attack Vault Server (stdlib only, zero pip deps)."""
 
 from __future__ import annotations
@@ -382,7 +393,7 @@ INDEX_HTML = r"""<!doctype html>
 |_| |_/_/   \\_\\____|_|\\_\\_____|_| \\_\\_|  |_/_/   \\_\\_| \\_|
       EXFILTRATED BIRTHDAY GIFT LOCKER | PORT {port}
 </pre>
-        <h1 style="color:#fca5a5; margin-bottom:0.4rem;">STATUS: LOCKED (Brenden's Birthday Gift Archive)</h1>
+        <h1 style="color:#fca5a5; margin-bottom:0.4rem;">STATUS: LOCKED (Brenden's {age_label}Birthday Gift Archive)</h1>
         <p style="color:#d6b4b8; margin-top:0;">
           The stolen gift archive and birthday message are sealed inside <code>vault.enc.json</code>.
         </p>
@@ -618,14 +629,15 @@ def main() -> None:
     k3 = cfg["keys"]["k3"]
     k3_b64 = base64.b64encode(k3.encode("utf-8")).decode("ascii")
     vault_password = cfg["vaultPassword"]
-    age_note = f" (Birthday #{cfg['kuntalAge']})" if cfg.get("kuntalAge") else ""
+    age_ordinal = format_ordinal(cfg.get("kuntalAge", ""))
+    subtitle = f"Happy {age_ordinal} Birthday, Kuntal!" if age_ordinal else "Happy Birthday, Kuntal!"
 
     out_dir = ROOT_DIR / "dummy-server"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     vault_payload = {
         "headline": "INCIDENT CLOSED.",
-        "subtitle": f"Happy Birthday{age_note}, Kuntal!",
+        "subtitle": subtitle,
         "giftMessage": load_gift_message(cfg),
         "photos": load_album_photos(cfg),
         "caseSummary": "\n".join(
@@ -652,7 +664,7 @@ def main() -> None:
         pass
 
     server_path = out_dir / "server.py"
-    server_path.write_text(build_server_script(port, k3_b64), encoding="utf-8")
+    server_path.write_text(build_server_script(port, k3_b64, age_ordinal), encoding="utf-8")
 
     readme = f"""# Stage 2 & Stage 8 Dummy Attack Vault Server: Setup Guide
 
