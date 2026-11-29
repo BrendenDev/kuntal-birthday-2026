@@ -124,7 +124,7 @@ export function renderStage1(container: HTMLElement, payload: Stage1Payload): vo
   });
 
   container.querySelector("#btn-download-eml")?.addEventListener("click", () => {
-    downloadTextFile("suspicious_steakhouse_offer.eml", payload.emlContent, "message/rfc822");
+    downloadTextFile("gabe_newell_steam_gift_card.eml", payload.emlContent, "message/rfc822");
   });
 }
 

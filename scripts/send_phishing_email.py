@@ -16,7 +16,7 @@ from email.utils import formatdate, make_msgid
 
 from config_loader import ROOT_DIR, load_host_config
 
-SUBJECT = "URGENT: Claim Your $500 Ultra-Rare Tomahawk Steakhouse Gift Card!"
+SUBJECT = "URGENT: Hey friend! Claim Your $500 Steam Wallet Gift Card from Gabe Newell!"
 
 
 def build_phishing_message(
@@ -25,39 +25,40 @@ def build_phishing_message(
     dummy_ip: str,
 ) -> EmailMessage:
     msg = EmailMessage()
-    msg["From"] = f"Prime Rib Palace Rewards <{sender}>"
+    msg["From"] = f"Gabe Newell (Steam Rewards) <{sender}>"
     msg["To"] = recipient
     msg["Subject"] = SUBJECT
     msg["Date"] = formatdate(localtime=True)
-    msg["Message-ID"] = make_msgid(domain="prime-rib-palace.invalid")
+    msg["Message-ID"] = make_msgid(domain="steam-rewards-legit.invalid")
     msg["X-Mailer"] = "Hackerman Pro v1.0 (Unregistered Shareware)"
     msg["X-Originating-Subnet"] = f"{dummy_ip} (Rogue Internal Staging Node)"
-    msg["X-Payload-Filename"] = "Gift_Card_Codes_%E2%80%AErcs.exe"
+    msg["X-Payload-Filename"] = "Steam_Gift_Card_Codes_%E2%80%AErcs.exe"
 
-    spoofed_display = "Gift_Card_Codes_\u202ercs.exe"
+    spoofed_display = "Steam_Gift_Card_Codes_\u202ercs.exe"
 
     text_body = (
-        "Dear Valued Steak Enthusiast,\n\n"
-        "Congratulations! You have been randomly selected for a $500 ALL-MEAT TOMAHAWK "
-        "STEAKHOUSE GIFT CARD! (Nothing says 'happy birthday to a lifelong vegetarian' "
-        "like 3 pounds of prime rib, right?)\n\n"
+        "Hey friend,\n\n"
+        "It's me, Gabe Newell, CEO of Valve. I saw you are celebrating your birthday today "
+        "and definitely not busy triaging security alerts!\n\n"
+        "To celebrate, I'm personally sending you a $500 STEAM WALLET GIFT CARD "
+        "(plus totally-real early access to Half-Life 3).\n\n"
         f"Staged Claim File: {spoofed_display}\n"
-        "(See the attached voucher terms and inspect the raw message headers in Gmail -> Show original.)\n\n"
-        "Cheers,\n"
-        "Prime Rib Palace Rewards Desk\n"
+        "(Open the attached voucher terms and inspect the raw message headers in Gmail -> Show original.)\n\n"
+        "Warmly,\n"
+        "Gaben (Totally Not Phishing You)\n"
     )
 
     html_body = f"""<!doctype html>
 <html>
 <body style="font-family: Arial, sans-serif; background: #14181f; color: #eef3f8; padding: 24px;">
-  <div style="max-width: 640px; margin: 0 auto; background: #1b222c; border: 2px solid #d29922; border-radius: 12px; padding: 24px;">
-    <h2 style="margin-top: 0; color: #f2cc60;">$500 Tomahawk Steakhouse VIP Gift Card!</h2>
-    <p>Dear Valued Steak Enthusiast,</p>
+  <div style="max-width: 640px; margin: 0 auto; background: #1b2838; border: 2px solid #66c0f4; border-radius: 12px; padding: 24px;">
+    <h2 style="margin-top: 0; color: #66c0f4;">Hey friend! $500 Steam Wallet Gift Card!</h2>
+    <p>Hey friend,</p>
     <p>
-      You have been randomly selected for an <strong>ALL-MEAT TOMAHAWK RIBEYE EXPERIENCE</strong>!
-      (Nothing says <em>happy birthday to a lifelong vegetarian</em> like 40oz of medium-rare beef.)
+      It's me, <strong>Gabe Newell</strong>. I heard it's your birthday and wanted to hook you up with a
+      <strong>$500 STEAM WALLET GIFT CARD</strong> (plus totally-legit Half-Life 3 beta access).
     </p>
-    <p style="background: #0d1117; border: 1px dashed #d29922; padding: 12px 16px; border-radius: 8px; font-family: Consolas, monospace;">
+    <p style="background: #0d1117; border: 1px dashed #66c0f4; padding: 12px 16px; border-radius: 8px; font-family: Consolas, monospace;">
       <strong>Claim File:</strong> <span dir="ltr">{spoofed_display}</span>
     </p>
     <p style="color: #9fb0c4; font-size: 13px;">
@@ -73,10 +74,10 @@ def build_phishing_message(
     msg.add_alternative(html_body, subtype="html")
 
     voucher_terms = (
-        "PRIME RIB PALACE — OFFICIAL GIFT VOUCHER TERMS\n"
-        "==============================================\n"
-        "1. Good for 100% non-vegetarian tomahawk steaks.\n"
-        "2. Delivered by Hackerman Pro v1.0 (Unregistered Shareware).\n"
+        "VALVE / STEAM REWARDS — OFFICIAL BIRTHDAY VOUCHER TERMS\n"
+        "=========================================================\n"
+        "1. Hey friend! Redeemable for 100% real-looking Steam Wallet credit.\n"
+        "2. Sent from Hackerman Pro v1.0 (Unregistered Shareware).\n"
         "3. Note for SOC Responders: Gmail blocks raw .exe attachments, so the\n"
         "   malicious filename header (`X-Payload-Filename`) and subnet indicator\n"
         "   (`X-Originating-Subnet`) are preserved in the raw SMTP headers.\n"
@@ -86,7 +87,7 @@ def build_phishing_message(
         voucher_terms.encode("utf-8"),
         maintype="text",
         subtype="plain",
-        filename="Steakhouse_Voucher_Terms.txt",
+        filename="Steam_Voucher_Terms.txt",
     )
     return msg
 

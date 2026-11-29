@@ -18,7 +18,7 @@ describe("crypto utilities", () => {
     expect(normalizeKey("  Biryani  Mario   Samosa  Aria Bike ")).toBe(
       "biryani-mario-samosa-aria-bike"
     );
-    expect(normalizeKey("Gift_Card_Codes_rcs.exe")).toBe("gift_card_codes_rcs.exe");
+    expect(normalizeKey("Steam_Gift_Card_Codes_rcs.exe")).toBe("steam_gift_card_codes_rcs.exe");
   });
 
   it("round-trips AES-256-GCM payloads and rejects wrong keys", async () => {
