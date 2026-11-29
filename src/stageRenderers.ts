@@ -50,7 +50,7 @@ export function bindCopyButton(btn: HTMLButtonElement | null, textToCopy: string
 export function renderStage0Body(): string {
   return `
     <h2>Stage 0: The Alert</h2>
-    <p>Ashley's birthday gift was phished off the family staging share and locked inside an encrypted vault on a rogue server on your local network.</p>
+    <p>Brenden's birthday gift was phished off the family staging share and locked inside an encrypted vault on a rogue server on your local network.</p>
     <p>Use this SOC Incident Console as your forensic workbench to trace the rogue server and crack its vault password.</p>
     <p>Enter the recovered <code>ACCESS_KEY</code> below to decrypt Stage 1.</p>
   `;
@@ -351,7 +351,7 @@ function buildSaveCaseFileHtml(payload: Stage8Payload): string {
   <main style="max-width:960px;margin:0 auto;">
     <h1 style="color:#3fb950;font-size:40px;margin-bottom:6px;">${escapeHtml(payload.headline)}</h1>
     <p style="font-size:22px;color:#9fb0c4;margin-top:0;">${escapeHtml(payload.subtitle)}</p>
-    <div style="background:#141e2a;border:1px solid #f2cc60;border-radius:14px;padding:24px;white-space:pre-wrap;font-size:19px;">${escapeHtml(payload.ashleyMessage)}</div>
+    <div style="background:#141e2a;border:1px solid #f2cc60;border-radius:14px;padding:24px;white-space:pre-wrap;font-size:19px;">${escapeHtml(payload.giftMessage)}</div>
     <h2 style="margin-top:32px;">Recovered Birthday Album</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;">
       ${photosMarkup}
@@ -380,7 +380,7 @@ export function renderStage8(
   container.innerHTML = `
     <div class="reveal-hero">
       <h2>VAULT PASSWORD CRACKED!</h2>
-      <p style="font-size: 1.35rem; margin: 0;">Attribution confirmed. Use the recovered master password below to unlock Ashley's birthday gift on the rogue server.</p>
+      <p style="font-size: 1.35rem; margin: 0;">Attribution confirmed. Use the recovered master password below to unlock Brenden's birthday gift on the rogue server.</p>
     </div>
 
     <div class="callout success">
@@ -405,7 +405,7 @@ export function renderStage8(
         <h2>${escapeHtml(payload.headline)}</h2>
         <p style="font-size: 1.5rem; margin: 0;">${escapeHtml(payload.subtitle)}</p>
       </div>
-      <div class="ashley-letter">${escapeHtml(payload.ashleyMessage)}</div>
+      <div class="gift-letter">${escapeHtml(payload.giftMessage)}</div>
       <div class="gallery-grid">${photosHtml}</div>
       <div class="tabs">
         <button type="button" class="btn success" id="btn-save-case-file">Save case file</button>

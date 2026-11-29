@@ -386,10 +386,10 @@ INCIDENT BRIEFING — CASE-2026-KUNTAL (PRIORITY: BIRTHDAY-CRITICAL)
 
 TO:       Kuntal (Lead Incident Responder)
 FROM:     Family SOC Dispatch
-SUBJECT:  Exfiltration of Ashley's Birthday Gift
+SUBJECT:  Exfiltration of Brenden's Birthday Gift
 
 SUMMARY:
-Ashley prepared a birthday photo album and personal message for you.
+Brenden prepared a birthday gift and personal message for you.
 Minutes ago, an unknown threat actor inside the local network
 phished the package off the staging share and locked it inside an
 encrypted vault on a rogue server on your LAN.

@@ -27,11 +27,12 @@ def normalize_key(raw: str) -> str:
     return re.sub(r"\s+", "-", raw.strip().lower())
 
 
-def load_ashley_message(cfg: dict) -> str:
-    msg_path = ROOT_DIR / "private-assets" / "ashley_message.md"
-    if msg_path.exists():
-        return msg_path.read_text(encoding="utf-8").strip()
-    return str(cfg["ashleyMessage"]).strip()
+def load_gift_message(cfg: dict) -> str:
+    for name in ("gift_message.md", "ashley_message.md"):
+        msg_path = ROOT_DIR / "private-assets" / name
+        if msg_path.exists():
+            return msg_path.read_text(encoding="utf-8").strip()
+    return str(cfg.get("giftMessage") or cfg.get("ashleyMessage") or "").strip()
 
 
 def make_placeholder_svg_data_url(title: str, subtitle: str, accent: str) -> str:
@@ -74,9 +75,9 @@ def load_album_photos(cfg: dict) -> list[dict[str, str]]:
     second_pup = cfg.get("secondPupName", "[Second Pup]")
     return [
         {
-            "caption": "Placeholder Photo 1 — Kuntal & Ashley",
+            "caption": "Placeholder Photo 1 — Birthday Memories",
             "dataUrl": make_placeholder_svg_data_url(
-                "Photo Slot 01: Kuntal & Ashley",
+                "Photo Slot 01: Birthday Memories",
                 "Add JPG/PNG/WebP photos to private-assets/photos/",
                 "#58a6ff",
             ),
@@ -333,7 +334,7 @@ INDEX_HTML = r"""<!doctype html>
 |_| |_/_/   \\_\\____|_|\\_\\_____|_| \\_\\_|  |_/_/   \\_\\_| \\_|
       STOLEN BIRTHDAY GIFT VAULT // PORT {port}
 </pre>
-        <h1 style="color:#ff7b72; margin-bottom:0.4rem;">STATUS: LOCKED — Ashley's Birthday Archive</h1>
+        <h1 style="color:#ff7b72; margin-bottom:0.4rem;">STATUS: LOCKED — Brenden's Birthday Gift Archive</h1>
         <p style="color:#9fb0c4; margin-top:0;">
           The stolen photo album and birthday message are encrypted inside <code>vault.enc.json</code> on this server.
         </p>
@@ -381,7 +382,7 @@ INDEX_HTML = r"""<!doctype html>
         `<main style="max-width:960px;margin:0 auto;">` +
         `<h1 style="color:#3fb950;font-size:40px;margin-bottom:6px;">${{esc(vault.headline)}}</h1>` +
         `<p style="font-size:22px;color:#9fb0c4;margin-top:0;">${{esc(vault.subtitle)}}</p>` +
-        `<div style="background:#141e2a;border:1px solid #f2cc60;border-radius:14px;padding:24px;white-space:pre-wrap;font-size:19px;">${{esc(vault.ashleyMessage)}}</div>` +
+        `<div style="background:#141e2a;border:1px solid #f2cc60;border-radius:14px;padding:24px;white-space:pre-wrap;font-size:19px;">${{esc(vault.giftMessage)}}</div>` +
         `<h2 style="margin-top:32px;">Recovered Birthday Album</h2>` +
         `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;">${{photosMarkup}}</div>` +
         `<pre style="margin-top:32px;background:#070b10;padding:16px;border-radius:10px;color:#9fb0c4;white-space:pre-wrap;">${{esc(vault.caseSummary)}}</pre>` +
@@ -437,7 +438,7 @@ INDEX_HTML = r"""<!doctype html>
         `<div style="text-align:center;border-bottom:2px solid rgba(63,185,80,0.35);padding-bottom:1.25rem;">` +
         `<h1 style="color:#3fb950;font-size:2.75rem;margin:0 0 0.35rem;">${{esc(vault.headline)}}</h1>` +
         `<p style="font-size:1.5rem;margin:0;">${{esc(vault.subtitle)}}</p></div>` +
-        `<div class="letter">${{esc(vault.ashleyMessage)}}</div>` +
+        `<div class="letter">${{esc(vault.giftMessage)}}</div>` +
         `<div class="gallery">${{vault.photos.map((p, i) =>
           `<div class="photo-card" data-idx="${{i}}"><img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" /><div class="photo-caption">${{esc(p.caption)}}</div></div>`
         ).join("")}}</div>` +
@@ -575,7 +576,7 @@ def main() -> None:
     vault_payload = {
         "headline": "INCIDENT CLOSED.",
         "subtitle": f"Happy Birthday{age_note}, Kuntal!",
-        "ashleyMessage": load_ashley_message(cfg),
+        "giftMessage": load_gift_message(cfg),
         "photos": load_album_photos(cfg),
         "caseSummary": "\n".join(
             [

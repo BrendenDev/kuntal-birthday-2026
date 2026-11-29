@@ -57,12 +57,14 @@ function loadConfig() {
   return { config: raw, sourcePath: targetPath };
 }
 
-function loadAshleyMessage(config) {
-  const msgPath = path.join(ROOT_DIR, "private-assets", "ashley_message.md");
-  if (fs.existsSync(msgPath)) {
-    return fs.readFileSync(msgPath, "utf8").trim();
+function loadGiftMessage(config) {
+  for (const name of ["gift_message.md", "ashley_message.md"]) {
+    const msgPath = path.join(ROOT_DIR, "private-assets", name);
+    if (fs.existsSync(msgPath)) {
+      return fs.readFileSync(msgPath, "utf8").trim();
+    }
   }
-  return config.ashleyMessage;
+  return config.giftMessage || config.ashleyMessage || "";
 }
 
 function makePlaceholderSvgDataUrl(title, subtitle, accentColor) {
@@ -116,9 +118,9 @@ function loadAlbumPhotos(config) {
 
   return [
     {
-      caption: "Placeholder Photo 1 — Kuntal & Ashley",
+      caption: "Placeholder Photo 1 — Birthday Memories",
       dataUrl: makePlaceholderSvgDataUrl(
-        "Photo Slot 01: Kuntal & Ashley",
+        "Photo Slot 01: Birthday Memories",
         "Add JPG/PNG/WebP photos to private-assets/photos/",
         "#58a6ff"
       )
@@ -207,16 +209,6 @@ function buildStagePayloads(config) {
       "Triage the suspicious email as you would a real phishing report and submit the true payload filename to unlock Stage 2.",
     tools: [
       {
-        name: "Gmail — Show Original",
-        syntax: "Open email -> More (⋮) -> Show original",
-        note: "Displays raw SMTP headers including X-Mailer, X-Originating-Subnet, and X-Payload-Filename."
-      },
-      {
-        name: "Python Unicode / URL Decoder",
-        syntax: "python -c \"import urllib.parse; print(ascii(urllib.parse.unquote('<encoded_string>')))\"",
-        note: "Reveals hidden BiDi control characters such as \\u202e (RTLO)."
-      },
-      {
         name: "Volatility 3",
         syntax: "vol -f email.eml windows.pslist",
         note: "Inspects memory dump artifacts from volatile process lists."
@@ -225,24 +217,34 @@ function buildStagePayloads(config) {
         name: "tcpdump",
         syntax: "tcpdump -i eth0 port 25 -A",
         note: "Captures live unencrypted SMTP traffic off a local network interface."
+      },
+      {
+        name: "Gmail — Show Original",
+        syntax: "Open email -> More (⋮) -> Show original",
+        note: "Displays raw SMTP headers including X-Mailer, X-Originating-Subnet, and X-Payload-Filename."
+      },
+      {
+        name: "Python Unicode / URL Decoder",
+        syntax: "python -c \"import urllib.parse; print(ascii(urllib.parse.unquote('<encoded_string>')))\"",
+        note: "Reveals hidden BiDi control characters such as \\u202e (RTLO)."
       }
     ]
   };
 
   const stage2 = {
     brief:
-      "Nice catch on the RTLO spoofing! The phishing headers confirm the rogue vault server holding Ashley's gift. " +
+      "Nice catch on the RTLO spoofing! The phishing headers confirm the rogue vault server holding Brenden's gift. " +
       "Scan the host and locate any open ports on the vault service. Word is there is a sloppy Base64 debug leak.",
     tools: [
+      {
+        name: "aircrack-ng",
+        syntax: "aircrack-ng -w rockyou.txt capture.cap",
+        note: "Audits captured 802.11 WPA/WPA2 handshakes offline."
+      },
       {
         name: "Nmap Service Scan",
         syntax: "nmap -sV -p 30000-32000 [ip]",
         note: "Probes non-standard high TCP ports and grabs service banners."
-      },
-      {
-        name: "curl + base64",
-        syntax: "curl -s http://[ip]:[port] && echo \"<BASE64>\" | base64 -d",
-        note: "Fetches HTTP banner text and decodes Base64 payloads on the CLI."
       },
       {
         name: "sqlmap",
@@ -250,9 +252,9 @@ function buildStagePayloads(config) {
         note: "Tests HTTP query parameters for automated SQL injection."
       },
       {
-        name: "aircrack-ng",
-        syntax: "aircrack-ng -w rockyou.txt capture.cap",
-        note: "Audits captured 802.11 WPA/WPA2 handshakes offline."
+        name: "curl + base64",
+        syntax: "curl -s http://[ip]:[port] && echo \"<BASE64>\" | base64 -d",
+        note: "Fetches HTTP banner text and decodes Base64 payloads on the CLI."
       }
     ]
   };
@@ -295,6 +297,16 @@ function buildStagePayloads(config) {
     vendorQuote: "Vendor SOC response: \"Hash matches, closing ticket.\"",
     tools: [
       {
+        name: "Binwalk",
+        syntax: "binwalk -e document-c.pdf",
+        note: "Scans binary files for embedded firmware images and archives."
+      },
+      {
+        name: "ExifTool",
+        syntax: "exiftool document-a.pdf document-b.pdf",
+        note: "Reads embedded XMP and PDF document metadata tags."
+      },
+      {
         name: "sha1sum / sha256sum",
         syntax: "sha1sum document-*.pdf && sha256sum document-*.pdf",
         note: "Computes SHA-1 and SHA-256 file digests (macOS: shasum -a 1 / -a 256)."
@@ -303,16 +315,6 @@ function buildStagePayloads(config) {
         name: "PowerShell Get-FileHash",
         syntax: "Get-FileHash document-*.pdf -Algorithm SHA1; Get-FileHash document-*.pdf -Algorithm SHA256",
         note: "Native Windows PowerShell cmdlet for comparing file hashes."
-      },
-      {
-        name: "ExifTool",
-        syntax: "exiftool document-a.pdf document-b.pdf",
-        note: "Reads embedded XMP and PDF document metadata tags."
-      },
-      {
-        name: "Binwalk",
-        syntax: "binwalk -e document-c.pdf",
-        note: "Scans binary files for embedded firmware images and archives."
       }
     ]
   };
@@ -334,27 +336,29 @@ function buildStagePayloads(config) {
     pemUrl: "./assets/stage6-cert.pem",
     tools: [
       {
-        name: "OpenSSL X.509 Parser",
-        syntax: "openssl x509 -in stage6-cert.pem -text -noout",
-        note: "Dumps Issuer, Validity dates, Subject OU, and X509v3 Subject Alternative Name."
-      },
-      {
-        name: "CyberChef — Parse X.509 Certificate",
-        syntax: "Paste PEM -> Parse X.509 Certificate",
-        note: "Browser-based ASN.1 / PEM certificate field decoder."
-      },
-      {
         name: "Certbot",
         syntax: "certbot certificates --cert-name stage6-cert.pem",
         note: "Manages Let's Encrypt ACME certificate renewals on web servers."
       },
       {
+        name: "OpenSSL X.509 Parser",
+        syntax: "openssl x509 -in stage6-cert.pem -text -noout",
+        note: "Dumps Issuer, Validity dates, Subject OU, and X509v3 Subject Alternative Name."
+      },
+      {
         name: "Nmap Heartbleed Script",
         syntax: "nmap -p 443 --script ssl-heartbleed stage6-cert.pem",
         note: "Probes live TLS endpoints for CVE-2014-0160 memory leaks."
+      },
+      {
+        name: "CyberChef — Parse X.509 Certificate",
+        syntax: "Paste PEM -> Parse X.509 Certificate",
+        note: "Browser-based ASN.1 / PEM certificate field decoder."
       }
     ]
   };
+
+  const threatActor = config.threatActorName || config.hostName || "Vijay";
 
   const stage7 = {
     brief:
@@ -397,23 +401,13 @@ function buildStagePayloads(config) {
         alibi: "Expired before Unix epoch even warmed up."
       },
       {
-        id: "host",
-        name: config.hostName,
-        role: "Suspiciously Helpful Party Host",
-        alibi: "Was literally sitting next to Kuntal with a USB stick marked EVIDENCE."
+        id: "insider",
+        name: threatActor,
+        role: "Suspiciously Quiet Insider",
+        alibi: "Insists he was just grabbing snacks when the loopback alert fired from inside the house."
       }
     ],
     tools: [
-      {
-        name: "YARA Scanner",
-        syntax: "yara -s apt_meow.yar ./",
-        note: "Evaluates rule conditions and matched string indicators."
-      },
-      {
-        name: "Loopback Check",
-        syntax: "ping 127.0.0.1",
-        note: "Tests local host loopback interface (the call is coming from inside the house)."
-      },
       {
         name: "WHOIS Lookup",
         syntax: "whois 127.0.0.1",
@@ -423,6 +417,16 @@ function buildStagePayloads(config) {
         name: "Shodan CLI",
         syntax: "shodan host ::1",
         note: "Searches internet-facing exposure history for public hosts."
+      },
+      {
+        name: "YARA Scanner",
+        syntax: "yara -s apt_meow.yar ./",
+        note: "Evaluates rule conditions and matched string indicators."
+      },
+      {
+        name: "Loopback Check",
+        syntax: "ping 127.0.0.1",
+        note: "Tests local host loopback interface (the call is coming from inside the house)."
       }
     ]
   };
@@ -435,12 +439,12 @@ function buildStagePayloads(config) {
     subtitle: `Happy Birthday${ageNote}, Kuntal!`,
     vaultPassword,
     vaultUrl,
-    ashleyMessage: loadAshleyMessage(config),
+    giftMessage: loadGiftMessage(config),
     photos: loadAlbumPhotos(config),
     caseSummary: [
       "Case ID: CASE-2026-KUNTAL",
       "Status: RESOLVED — Vault Password Cracked & Gift Recovered",
-      "Stages Cleared: 0 (PCAP) -> 1 (Phishing/RTLO) -> 2 (Nmap) -> 3 (Family Trivia) -> 4 (SHAttered) -> 5 (XOR) -> 6 (X.509) -> 7 (Attribution) -> 8 (Vault Unlocked)",
+      "Stages Cleared: 0 (ALERT) -> 1 (TRIAGE) -> 2 (RECON) -> 3 (VERIFY) -> 4 (INTEGRITY) -> 5 (CRYPTO) -> 6 (TRUST) -> 7 (ATTRIBUTION) -> 8 (RECOVERY)",
       "Severity: Birthday Critical -> Heartfelt"
     ].join("\n")
   };
@@ -448,14 +452,14 @@ function buildStagePayloads(config) {
   const stage4Key = normalizeKey(`${config.keys.k3}::trivia-complete`);
 
   return [
-    { stage: 1, label: "Stage 1: Phishing Triage", key: config.keys.k1, payload: stage1 },
-    { stage: 2, label: "Stage 2: Live Nmap Scan", key: config.keys.k2, payload: stage2 },
-    { stage: 3, label: "Stage 3: Family Trivia", key: config.keys.k3, payload: stage3 },
-    { stage: 4, label: "Stage 4: SHAttered Integrity Check", key: stage4Key, payload: stage4 },
-    { stage: 5, label: "Stage 5: Military-Grade Encryption", key: config.keys.k5, payload: stage5 },
-    { stage: 6, label: "Stage 6: Bad Certificate", key: config.keys.k6, payload: stage6 },
-    { stage: 7, label: "Stage 7: Unmask the Attacker", key: config.keys.k7, payload: stage7 },
-    { stage: 8, label: "Stage 8: Recovery & Reveal", key: config.keys.k8, payload: stage8 }
+    { stage: 1, label: "1: TRIAGE", key: config.keys.k1, payload: stage1 },
+    { stage: 2, label: "2: RECON", key: config.keys.k2, payload: stage2 },
+    { stage: 3, label: "3: VERIFY", key: config.keys.k3, payload: stage3 },
+    { stage: 4, label: "4: INTEGRITY", key: stage4Key, payload: stage4 },
+    { stage: 5, label: "5: CRYPTO", key: config.keys.k5, payload: stage5 },
+    { stage: 6, label: "6: TRUST", key: config.keys.k6, payload: stage6 },
+    { stage: 7, label: "7: ATTRIBUTION", key: config.keys.k7, payload: stage7 },
+    { stage: 8, label: "8: RECOVERY", key: config.keys.k8, payload: stage8 }
   ];
 }
 
@@ -525,14 +529,14 @@ async function main() {
 
 | Unlocks | How Kuntal Finds It | Exact Key |
 | --- | --- | --- |
-| Stage 1 (Phishing) | USB \`evidence.pcap\` ICMP Echo Request payload | \`${normalizedKeys.k1}\` |
-| Stage 2 (Nmap) | Un-spoofed RTLO attachment filename (\`%E2%80%AE\` removed) | \`${normalizedKeys.k2}\` |
-| Stage 3 (Trivia) | Base64 on \`http://${config.dummyLaptopIp}:${config.dummyLaptopPort}\` | \`${normalizedKeys.k3}\` |
-| Stage 4 (SHAttered) | Auto-derived after confirming all 5 Yes/No trivia cards | \`${normalizedKeys.k4}\` |
-| Stage 5 (XOR) | First 8 hex chars of shared SHAttered SHA-1 | \`${normalizedKeys.k5}\` |
-| Stage 6 (Cert) | CyberChef XOR Brute Force on \`stage5-vault.bin\` | \`${normalizedKeys.k6}\` |
-| Stage 7 (Attribution) | SAN DNS / OU inside \`stage6-cert.pem\` | \`${normalizedKeys.k7}\` |
-| Stage 8 (Vault Password) | Click host suspect card (\`${config.hostName}\`) | \`${normalizedKeys.k8}\` |
+| Stage 1 (TRIAGE) | USB \`evidence.pcap\` ICMP Echo Request payload | \`${normalizedKeys.k1}\` |
+| Stage 2 (RECON) | Un-spoofed RTLO attachment filename (\`%E2%80%AE\` removed) | \`${normalizedKeys.k2}\` |
+| Stage 3 (VERIFY) | Base64 on \`http://${config.dummyLaptopIp}:${config.dummyLaptopPort}\` | \`${normalizedKeys.k3}\` |
+| Stage 4 (INTEGRITY) | Auto-derived after confirming all 5 Yes/No trivia cards | \`${normalizedKeys.k4}\` |
+| Stage 5 (CRYPTO) | First 8 hex chars of shared SHAttered SHA-1 | \`${normalizedKeys.k5}\` |
+| Stage 6 (TRUST) | CyberChef XOR Brute Force on \`stage5-vault.bin\` | \`${normalizedKeys.k6}\` |
+| Stage 7 (ATTRIBUTION) | SAN DNS / OU inside \`stage6-cert.pem\` | \`${normalizedKeys.k7}\` |
+| Stage 8 (RECOVERY) | Click threat actor suspect card (\`${config.threatActorName || config.hostName || "Vijay"}\`) | \`${normalizedKeys.k8}\` |
 `;
   fs.writeFileSync(path.join(ROOT_DIR, "host_cheat_sheet.md"), cheatSheet, "utf8");
 

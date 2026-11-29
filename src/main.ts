@@ -29,37 +29,37 @@ import type {
 
 const SESSION_KEY = "kuntal_ir_progress_v1";
 const STAGE_TITLES = [
-  "0: PCAP",
-  "1: Phish",
-  "2: Nmap",
-  "3: Trivia",
-  "4: SHA-1",
-  "5: XOR",
-  "6: Cert",
-  "7: Attacker",
-  "8: Reveal"
+  "0: ALERT",
+  "1: TRIAGE",
+  "2: RECON",
+  "3: VERIFY",
+  "4: INTEGRITY",
+  "5: CRYPTO",
+  "6: TRUST",
+  "7: ATTRIBUTION",
+  "8: RECOVERY"
 ];
 
 const STAGE_0_TOOLS: ToolReference[] = [
-  {
-    name: "Wireshark / tshark",
-    syntax: 'tshark -r evidence.pcap -Y "icmp" -V',
-    note: "Inspects packet captures and filters by protocol or ASCII payload."
-  },
-  {
-    name: "strings",
-    syntax: "strings evidence.pcap | grep -i access_key",
-    note: "Extracts printable ASCII text directly from a capture file."
-  },
   {
     name: "John the Ripper",
     syntax: "john --wordlist=rockyou.txt evidence.pcap",
     note: "Runs dictionary cracking against extracted OS password hashes."
   },
   {
+    name: "Wireshark / tshark",
+    syntax: 'tshark -r evidence.pcap -Y "icmp" -V',
+    note: "Inspects packet captures and filters by protocol or ASCII payload."
+  },
+  {
     name: "traceroute",
     syntax: "traceroute evidence.pcap",
     note: "Maps layer-3 network hops to an active remote destination."
+  },
+  {
+    name: "strings",
+    syntax: "strings evidence.pcap | grep -i access_key",
+    note: "Extracts printable ASCII text directly from a capture file."
   }
 ];
 
