@@ -50,6 +50,9 @@ describe("generated encrypted stage bundle", () => {
 
     expect(bundle.stages).toHaveLength(8);
     expect(keysData.vaultPassword).toBeTruthy();
+    expect(keysData.normalizedKeys.k4).toBe(
+      normalizeKey(`${keysData.normalizedKeys.k3}::trivia-complete`)
+    );
 
     for (const record of bundle.stages) {
       const keyName = `k${record.stage}`;

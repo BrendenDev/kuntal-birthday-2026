@@ -59,29 +59,50 @@ export function renderStage0Body(): string {
 export function renderStage1(container: HTMLElement, payload: Stage1Payload): void {
   container.innerHTML = `
     <h2>Stage 1: Phishing Triage</h2>
-    <p>We recovered the malicious email that kicked off the compromise. Triage both the rendered message and the raw MIME headers.</p>
-    <div class="tabs">
-      <button type="button" class="btn active-tab" id="tab-rendered">Rendered Email</button>
-      <button type="button" class="btn" id="tab-raw">Raw Headers &amp; MIME</button>
-      <button type="button" class="btn" id="btn-download-eml">Download .eml</button>
+    <div class="callout">
+      <strong>Check Your Real Gmail Inbox:</strong> The threat actor fired a phishing email straight to your Gmail with the subject:<br/>
+      <code>${escapeHtml(payload.subject)}</code><br/>
+      <span style="color: var(--muted); font-size: 0.95rem;">(Check Spam/Promotions if you don't see it in Primary, then open <strong>More (&vellip;) &rarr; Show original</strong>.)</span>
     </div>
-    <div id="view-rendered" class="email-frame">
-      <div class="email-meta">
-        <div><strong>From:</strong> ${escapeHtml(payload.from)}</div>
-        <div><strong>To:</strong> ${escapeHtml(payload.to)}</div>
-        <div><strong>Subject:</strong> ${escapeHtml(payload.subject)}</div>
-        <div><strong>Date:</strong> ${escapeHtml(payload.date)}</div>
-        <div><strong>X-Mailer:</strong> <code>${escapeHtml(payload.xMailer)}</code></div>
-      </div>
-      <p style="white-space: pre-wrap;">${escapeHtml(payload.emailBody)}</p>
-      <div class="attachment-chip">Attachment: <span dir="ltr">${escapeHtml(payload.spoofedAttachmentDisplay)}</span></div>
-    </div>
-    <div id="view-raw" class="code-block" hidden>${escapeHtml(payload.rawHeaders)}</div>
     <div class="callout warn">
-      <strong>Subnet Intel Recovered:</strong> ${escapeHtml(payload.attackerIpNote)}<br/>
-      <span style="color: var(--muted);">Save that IP for Stage 2, and submit the <strong>true un-spoofed attachment filename</strong> (with the RTLO control character removed) to unlock Stage 2.</span>
+      <strong>Mission Objectives:</strong><br/>
+      ${escapeHtml(payload.attackerIpNote)}
+    </div>
+    <div style="margin: 1rem 0;">
+      <button type="button" class="btn ghost" id="btn-toggle-eml-backup">
+        Email didn't arrive / caught by spam? Open SOC-archived copy
+      </button>
+    </div>
+    <div id="stage1-backup-drawer" hidden>
+      <div class="tabs">
+        <button type="button" class="btn active-tab" id="tab-rendered">Rendered Email</button>
+        <button type="button" class="btn" id="tab-raw">Raw Headers &amp; MIME</button>
+        <button type="button" class="btn" id="btn-download-eml">Download .eml</button>
+      </div>
+      <div id="view-rendered" class="email-frame">
+        <div class="email-meta">
+          <div><strong>From:</strong> ${escapeHtml(payload.from)}</div>
+          <div><strong>To:</strong> ${escapeHtml(payload.to)}</div>
+          <div><strong>Subject:</strong> ${escapeHtml(payload.subject)}</div>
+          <div><strong>Date:</strong> ${escapeHtml(payload.date)}</div>
+          <div><strong>X-Mailer:</strong> <code>${escapeHtml(payload.xMailer)}</code></div>
+        </div>
+        <p style="white-space: pre-wrap;">${escapeHtml(payload.emailBody)}</p>
+        <div class="attachment-chip">Staged Payload: <span dir="ltr">${escapeHtml(payload.spoofedAttachmentDisplay)}</span></div>
+      </div>
+      <div id="view-raw" class="code-block" hidden>${escapeHtml(payload.rawHeaders)}</div>
     </div>
   `;
+
+  const backupDrawer = container.querySelector<HTMLElement>("#stage1-backup-drawer");
+  const toggleBackup = container.querySelector<HTMLButtonElement>("#btn-toggle-eml-backup");
+  toggleBackup?.addEventListener("click", () => {
+    if (!backupDrawer) return;
+    backupDrawer.hidden = !backupDrawer.hidden;
+    toggleBackup.textContent = backupDrawer.hidden
+      ? "Email didn't arrive / caught by spam? Open SOC-archived copy"
+      : "Hide SOC-archived copy";
+  });
 
   const tabRendered = container.querySelector<HTMLButtonElement>("#tab-rendered");
   const tabRaw = container.querySelector<HTMLButtonElement>("#tab-raw");
@@ -122,25 +143,19 @@ export function renderStage2(container: HTMLElement, payload: Stage2Payload): vo
 export function renderStage3(
   container: HTMLElement,
   payload: Stage3Payload,
-  onPassphraseChange: (phrase: string) => void
+  alreadySolved: boolean,
+  onComplete: () => void
 ): void {
+  const choices = new Map<number, boolean>();
+
   const cardsHtml = payload.questions
     .map(
       (q, index) => `
       <div class="trivia-card" data-qindex="${index}">
-        <div>
-          <div class="trivia-question">${index + 1}. ${escapeHtml(q.question)}</div>
-          <input
-            type="text"
-            class="text-input trivia-word"
-            data-qindex="${index}"
-            placeholder="${escapeHtml(q.placeholder)}"
-            aria-label="Answer ${index + 1}"
-          />
-        </div>
+        <div class="trivia-question">${index + 1}. ${escapeHtml(q.question)}</div>
         <div class="trivia-actions">
-          <button type="button" class="btn success btn-mark-ok" data-qindex="${index}" title="Mark correct">&#10003;</button>
-          <button type="button" class="btn danger btn-mark-no" data-qindex="${index}" title="Mark wrong">&#10005;</button>
+          <button type="button" class="btn success btn-mark-ok" data-qindex="${index}">Yes &#10003;</button>
+          <button type="button" class="btn danger btn-mark-no" data-qindex="${index}">No &#10005;</button>
         </div>
       </div>`
     )
@@ -150,33 +165,60 @@ export function renderStage3(
     <h2>Stage 3: Family Trivia Round</h2>
     <p>${escapeHtml(payload.brief)}</p>
     <div class="trivia-grid">${cardsHtml}</div>
+    <div class="callout" id="trivia-score-banner" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
+      <strong id="trivia-score-text">Marked: 0 / ${payload.questions.length}</strong>
+      <button type="button" class="btn primary" id="btn-trivia-continue" ${
+        alreadySolved ? "" : "disabled"
+      }>
+        ${alreadySolved ? "Proceed to Stage 4 &rarr;" : "Confirm All 5 Answers to Unlock Stage 4"}
+      </button>
+    </div>
   `;
 
-  const wordInputs = Array.from(container.querySelectorAll<HTMLInputElement>(".trivia-word"));
-  const syncPassphrase = () => {
-    const words = wordInputs.map((el) => el.value.trim().toLowerCase()).filter(Boolean);
-    onPassphraseChange(words.join("-"));
-  };
+  const scoreText = container.querySelector<HTMLElement>("#trivia-score-text");
+  const continueBtn = container.querySelector<HTMLButtonElement>("#btn-trivia-continue");
 
-  wordInputs.forEach((input) => {
-    input.addEventListener("input", syncPassphrase);
-  });
+  const syncStatus = () => {
+    const yesCount = Array.from(choices.values()).filter(Boolean).length;
+    if (scoreText) {
+      scoreText.textContent = `Marked: ${choices.size} / ${payload.questions.length} (Correct: ${yesCount})`;
+    }
+    if (continueBtn && !alreadySolved) {
+      const ready = choices.size === payload.questions.length;
+      continueBtn.disabled = !ready;
+      continueBtn.textContent = ready
+        ? "Lock In Family Score & Continue to Stage 4 →"
+        : `Confirm All ${payload.questions.length} Answers to Unlock Stage 4`;
+    }
+  };
 
   container.querySelectorAll<HTMLButtonElement>(".btn-mark-ok").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const card = container.querySelector(`.trivia-card[data-qindex="${btn.dataset.qindex}"]`);
+      const idx = Number(btn.dataset.qindex);
+      choices.set(idx, true);
+      const card = container.querySelector(`.trivia-card[data-qindex="${idx}"]`);
       card?.classList.add("marked-correct");
       card?.classList.remove("marked-wrong");
+      btn.classList.add("selected-ok");
+      card?.querySelector(".btn-mark-no")?.classList.remove("selected-no");
+      syncStatus();
     });
   });
 
   container.querySelectorAll<HTMLButtonElement>(".btn-mark-no").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const card = container.querySelector(`.trivia-card[data-qindex="${btn.dataset.qindex}"]`);
+      const idx = Number(btn.dataset.qindex);
+      choices.set(idx, false);
+      const card = container.querySelector(`.trivia-card[data-qindex="${idx}"]`);
       card?.classList.add("marked-wrong");
       card?.classList.remove("marked-correct");
+      btn.classList.add("selected-no");
+      card?.querySelector(".btn-mark-ok")?.classList.remove("selected-ok");
+      syncStatus();
     });
   });
+
+  continueBtn?.addEventListener("click", onComplete);
 }
 
 export function renderStage4(

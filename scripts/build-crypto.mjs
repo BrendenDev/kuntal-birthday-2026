@@ -168,34 +168,34 @@ function buildStagePayloads(config) {
 
   const rawHeaders = [
     `Return-Path: <deals@prime-rib-palace.invalid>`,
-    `Received: from attacker-laptop.local ([${ip}]) by mx.family-soc.local with ESMTP id KUNTAL-2026`,
+    `Received: from attacker-laptop.local ([${ip}]) by mx.google.com with ESMTPS id KUNTAL-2026`,
     `From: "Prime Rib Palace Rewards" <vip-steaks@prime-rib-palace.invalid>`,
-    `To: "Kuntal" <kuntal@family-soc.local>`,
+    `To: "Kuntal" <kuntal@gmail.com>`,
     `Subject: URGENT: Claim Your $500 Ultra-Rare Tomahawk Steakhouse Gift Card!`,
     `Date: Sat, 28 Nov 2026 18:24:11 -0700`,
     `X-Mailer: Hackerman Pro v1.0 (Unregistered Shareware)`,
-    `X-Originating-IP: [${ip}]`,
+    `X-Originating-Subnet: ${ip} (Rogue Internal Staging Node)`,
+    `X-Payload-Filename: Gift_Card_Codes_%E2%80%AErcs.exe`,
     `MIME-Version: 1.0`,
     `Content-Type: multipart/mixed; boundary="BOUNDARY-STEAK-2026"`,
     ``,
     `--BOUNDARY-STEAK-2026`,
     `Content-Type: text/plain; charset="utf-8"`,
     ``,
-    `Congrats Kuntal! Click the attached screensaver to claim 40oz of medium-rare ribeye!`,
+    `Congrats Kuntal! Click the staged voucher Gift_Card_Codes_\u202ercs.exe to claim 40oz of medium-rare ribeye!`,
     ``,
     `--BOUNDARY-STEAK-2026`,
-    `Content-Type: application/octet-stream; name*=UTF-8''Gift_Card_Codes_%E2%80%AErcs.exe`,
-    `Content-Disposition: attachment; filename*=UTF-8''Gift_Card_Codes_%E2%80%AErcs.exe`,
-    `Content-Transfer-Encoding: base64`,
+    `Content-Type: text/plain; name="Steakhouse_Voucher_Terms.txt"`,
+    `Content-Disposition: attachment; filename="Steakhouse_Voucher_Terms.txt"`,
     ``,
-    `VGhpcyBpcyBub3QgYSByZWFsIGV4ZWN1dGFibGUsIGp1c3QgdGhlIHB1enpsZSBoZWFkZXIu`,
+    `Note for SOC Responders: Gmail blocks raw .exe attachments, so inspect X-Payload-Filename and X-Originating-Subnet in Show original.`,
     `--BOUNDARY-STEAK-2026--`
   ].join("\n");
 
   const stage1 = {
     subject: "URGENT: Claim Your $500 Ultra-Rare Tomahawk Steakhouse Gift Card!",
     from: "Prime Rib Palace Rewards <vip-steaks@prime-rib-palace.invalid>",
-    to: "Kuntal <kuntal@family-soc.local>",
+    to: "Kuntal <kuntal@gmail.com>",
     date: "Sat, 28 Nov 2026 18:24:11 -0700",
     xMailer: "Hackerman Pro v1.0 (Unregistered Shareware)",
     spoofedAttachmentDisplay: "Gift_Card_Codes_\u202ercs.exe",
@@ -203,14 +203,31 @@ function buildStagePayloads(config) {
       "Dear Valued Steak Enthusiast,\n\n" +
       "You have been randomly selected for a $500 ALL-MEAT TOMAHAWK STEAKHOUSE GIFT CARD! " +
       "(Nothing says 'happy birthday to a lifelong vegetarian' like 3 pounds of prime rib, right?)\n\n" +
-      "Simply open the totally harmless screensaver attachment below to claim your voucher.",
+      "Inspect the raw SMTP headers (`Show original` in Gmail) to recover the rogue subnet IP and the un-spoofed payload filename.",
     rawHeaders,
     emlContent: rawHeaders,
-    attackerIpNote: `The attacker is operating from inside our subnet: ${ip}`,
-    hints: [
-      "Look closely at the raw MIME attachment header: %E2%80%AE is Unicode U+202E (Right-To-Left Override / RTLO).",
-      "RTLO reverses the characters after it visually (`rcs.exe` looks like `exe.scr`). Strip the %E2%80%AE control character to get the real filename.",
-      "Submit the true un-spoofed filename (`Gift_Card_Codes_...`) as the Stage 2 key, and note the internal IP in the Received header!"
+    attackerIpNote: `Save the rogue subnet IP from X-Originating-Subnet (${ip}) for Stage 2, and strip the %E2%80%AE RTLO sequence from X-Payload-Filename to unlock Stage 2.`,
+    tools: [
+      {
+        name: "Gmail — Show Original",
+        syntax: "Open email -> More (⋮) -> Show original",
+        note: "Displays raw SMTP headers including X-Mailer, X-Originating-Subnet, and X-Payload-Filename."
+      },
+      {
+        name: "Python Unicode / URL Decoder",
+        syntax: "python -c \"import urllib.parse; print(ascii(urllib.parse.unquote('Gift_Card_Codes_%E2%80%AErcs.exe')))\"",
+        note: "Reveals hidden BiDi control characters such as \\u202e (RTLO)."
+      },
+      {
+        name: "Volatility 3",
+        syntax: "vol -f email.eml windows.pslist",
+        note: "Inspects memory dump artifacts from volatile process lists."
+      },
+      {
+        name: "tcpdump",
+        syntax: "tcpdump -i eth0 port 25 -A",
+        note: "Captures live unencrypted SMTP traffic off a local network interface."
+      }
     ]
   };
 
@@ -218,26 +235,38 @@ function buildStagePayloads(config) {
     targetIp: ip,
     targetPort: port,
     brief:
-      `Nice catch on the RTLO spoofing! Email headers confirm the rogue vault server holding Ashley's gift is at ${ip}. ` +
+      `Nice catch on the RTLO spoofing! The phishing headers confirm the rogue vault server holding Ashley's gift is at ${ip}. ` +
       `Scan the host with Nmap, locate the locked birthday vault service, and inspect its page for the attacker's sloppy Base64 debug leak.`,
     suggestedCommand: `nmap -sV ${ip}`,
-    hints: [
-      `Run \`nmap -sV ${ip}\` (or scan high ports such as 30000–32000) from your terminal.`,
-      `Open \`http://${ip}:${port}\` in your browser or fetch it with \`curl http://${ip}:${port}\`—you'll see Ashley's locked vault plus a Base64 debug blob.`,
-      "Copy the Base64 string shown on the vault page and decode it (`base64 -d` or CyberChef) to unlock Stage 3."
+    tools: [
+      {
+        name: "Nmap Service Scan",
+        syntax: `nmap -sV -p 30000-32000 ${ip}`,
+        note: "Probes non-standard high TCP ports and grabs service banners."
+      },
+      {
+        name: "curl + base64",
+        syntax: `curl -s http://${ip}:${port} && echo "<BASE64>" | base64 -d`,
+        note: "Fetches HTTP banner text and decodes Base64 payloads on the CLI."
+      },
+      {
+        name: "sqlmap",
+        syntax: `sqlmap -u "http://${ip}:${port}/?id=1" --batch`,
+        note: "Tests HTTP query parameters for automated SQL injection."
+      },
+      {
+        name: "aircrack-ng",
+        syntax: "aircrack-ng -w rockyou.txt capture.cap",
+        note: "Audits captured 802.11 WPA/WPA2 handshakes offline."
+      }
     ]
   };
 
   const stage3 = {
     brief:
-      "The attacker gated the next vault key-recovery module behind Kuntal's family knowledge base. Cast this screen to the TV and have the family shout out answers to all 5 questions! " +
-      "Mark each card as you go, then enter the 5-word passphrase formed by joining the 5 single-word answers with hyphens (`word1-word2-word3-word4-word5`).",
-    questions: config.trivia,
-    hints: [
-      "Each of the 5 answers is a single lowercase word (e.g., `word1-word2-word3-word4-word5`).",
-      "Check with the host if there's any ambiguity on spelling or which variant of a dish/game/snack was chosen.",
-      "Make sure all 5 words are joined with hyphens and zero extra spaces."
-    ]
+      "The attacker gated the next vault key-recovery module behind Kuntal's family knowledge base. " +
+      "Read each question aloud for the room and click Yes if the family nailed it or No if they missed it!",
+    questions: config.trivia
   };
 
   const stage4 = {
@@ -269,24 +298,58 @@ function buildStagePayloads(config) {
       "Those first two files are the real 2017 Google & CWI Amsterdam SHAttered PDFs—the first practical SHA-1 collision ever published. " +
       "Same SHA-1 digest, completely different SHA-256 digests and visual content.",
     vendorQuote: "Vendor SOC response: \"Hash matches, closing ticket.\"",
-    hints: [
-      "Download all three PDFs and run `sha1sum document-*.pdf` and `sha256sum document-*.pdf` (or `Get-FileHash -Algorithm SHA1` in PowerShell).",
-      "Two files share the exact same SHA-1 hash while having different SHA-256 hashes.",
-      "Enter the first 8 hex characters of that shared SHA-1 digest to unlock Stage 5."
+    tools: [
+      {
+        name: "sha1sum / sha256sum",
+        syntax: "sha1sum document-*.pdf && sha256sum document-*.pdf",
+        note: "Computes SHA-1 and SHA-256 file digests (macOS: shasum -a 1 / -a 256)."
+      },
+      {
+        name: "PowerShell Get-FileHash",
+        syntax: "Get-FileHash document-*.pdf -Algorithm SHA1; Get-FileHash document-*.pdf -Algorithm SHA256",
+        note: "Native Windows PowerShell cmdlet for comparing file hashes."
+      },
+      {
+        name: "ExifTool",
+        syntax: "exiftool document-a.pdf document-b.pdf",
+        note: "Reads embedded XMP and PDF document metadata tags."
+      },
+      {
+        name: "Binwalk",
+        syntax: "binwalk -e document-c.pdf",
+        note: "Scans binary files for embedded firmware images and archives."
+      }
     ]
   };
 
   const stage5 = {
     brief:
       "We recovered an encrypted vault key-backup blob from the attacker's notes, advertised as \"AES-4096 Military-Grade Encryption.\" " +
-      "Analyze the ciphertext below (or download the raw `.bin`) and crack it in CyberChef.",
+      "Analyze the ciphertext below (or download the raw `.bin`) and crack it.",
     vendorClaim: "CIPHER SUITE: AES-4096-MILITARY-GRADE-TURBO-EDITION (Patent Pending)",
     hexBlob: readAssetHex("public/assets/stage5-vault.bin"),
     binUrl: "./assets/stage5-vault.bin",
-    hints: [
-      "\"AES-4096\" isn't even a standard AES key size. Look at byte patterns and run CyberChef's `XOR Brute Force` operation.",
-      "Single-byte XOR across the ASCII range reveals a clean readable header and `STAGE_6_KEY`.",
-      "Copy the value after `STAGE_6_KEY:` (not the full sentence) and submit it below."
+    tools: [
+      {
+        name: "CyberChef — XOR Brute Force",
+        syntax: "From Hex -> XOR Brute Force (Key length: 1)",
+        note: "Paste the hex blob into CyberChef and inspect readable ASCII output."
+      },
+      {
+        name: "Python Single-Byte XOR",
+        syntax: "python -c \"d=open('stage5-vault.bin','rb').read(); print([bytes(b^k for b in d) for k in range(256) if b'STAGE' in bytes(b^k for b in d)])\"",
+        note: "Brute-forces all 256 single-byte XOR keys locally."
+      },
+      {
+        name: "Hashcat",
+        syntax: "hashcat -m 0 -a 3 stage5-vault.bin ?a?a?a?a",
+        note: "GPU password-hash cracking against raw digest lists."
+      },
+      {
+        name: "Ghidra Headless",
+        syntax: "analyzeHeadless ./proj Demo -import stage5-vault.bin",
+        note: "Decompiles compiled ELF/PE machine code binaries."
+      }
     ]
   };
 
@@ -296,10 +359,27 @@ function buildStagePayloads(config) {
       "Inspect the certificate fields and extensions to extract the hidden Stage 7 unlock token.",
     pemText: readAssetText("public/assets/stage6-cert.pem"),
     pemUrl: "./assets/stage6-cert.pem",
-    hints: [
-      "Run `openssl x509 -in stage6-cert.pem -text -noout` or drop the PEM into CyberChef's `Parse X.509 Certificate`.",
-      "Check the Issuer (`Trust Me Bro CA`), the 1969–1970 validity window, and the Subject Alternative Name (SAN) / OU fields.",
-      "The token appears in the SAN DNS entry (`<token>.trustmebro.invalid`) and in the Organizational Unit."
+    tools: [
+      {
+        name: "OpenSSL X.509 Parser",
+        syntax: "openssl x509 -in stage6-cert.pem -text -noout",
+        note: "Dumps Issuer, Validity dates, Subject OU, and X509v3 Subject Alternative Name."
+      },
+      {
+        name: "CyberChef — Parse X.509 Certificate",
+        syntax: "Paste PEM -> Parse X.509 Certificate",
+        note: "Browser-based ASN.1 / PEM certificate field decoder."
+      },
+      {
+        name: "Certbot",
+        syntax: "certbot certificates --cert-name stage6-cert.pem",
+        note: "Manages Let's Encrypt ACME certificate renewals on web servers."
+      },
+      {
+        name: "Nmap Heartbleed Script",
+        syntax: "nmap -p 443 --script ssl-heartbleed stage6-cert.pem",
+        note: "Probes live TLS endpoints for CVE-2014-0160 memory leaks."
+      }
     ]
   };
 
@@ -350,10 +430,27 @@ function buildStagePayloads(config) {
         alibi: "Was literally sitting next to Kuntal with a USB stick marked EVIDENCE."
       }
     ],
-    hints: [
-      "Notice the origin IP resolved to `127.0.0.1` / `::1`—the threat was right inside the house the entire time.",
-      "Who handed you the USB stick and set up the dummy server?",
-      `Click the suspect card for ${config.hostName} to reveal the cracked vault password.`
+    tools: [
+      {
+        name: "YARA Scanner",
+        syntax: "yara -s apt_meow.yar ./",
+        note: "Evaluates rule conditions and matched string indicators."
+      },
+      {
+        name: "Loopback Check",
+        syntax: "ping 127.0.0.1",
+        note: "Tests local host loopback interface (the call is coming from inside the house)."
+      },
+      {
+        name: "WHOIS Lookup",
+        syntax: "whois 127.0.0.1",
+        note: "Queries ARIN/IANA registration records for public IP blocks."
+      },
+      {
+        name: "Shodan CLI",
+        syntax: "shodan host ::1",
+        note: "Searches internet-facing exposure history for public hosts."
+      }
     ]
   };
 
@@ -375,11 +472,13 @@ function buildStagePayloads(config) {
     ].join("\n")
   };
 
+  const stage4Key = normalizeKey(`${config.keys.k3}::trivia-complete`);
+
   return [
     { stage: 1, label: "Stage 1: Phishing Triage", key: config.keys.k1, payload: stage1 },
     { stage: 2, label: "Stage 2: Live Nmap Scan", key: config.keys.k2, payload: stage2 },
     { stage: 3, label: "Stage 3: Family Trivia", key: config.keys.k3, payload: stage3 },
-    { stage: 4, label: "Stage 4: SHAttered Integrity Check", key: config.keys.k4, payload: stage4 },
+    { stage: 4, label: "Stage 4: SHAttered Integrity Check", key: stage4Key, payload: stage4 },
     { stage: 5, label: "Stage 5: Military-Grade Encryption", key: config.keys.k5, payload: stage5 },
     { stage: 6, label: "Stage 6: Bad Certificate", key: config.keys.k6, payload: stage6 },
     { stage: 7, label: "Stage 7: Unmask the Attacker", key: config.keys.k7, payload: stage7 },
@@ -456,7 +555,7 @@ async function main() {
 | Stage 1 (Phishing) | USB \`evidence.pcap\` ICMP Echo Request payload | \`${normalizedKeys.k1}\` |
 | Stage 2 (Nmap) | Un-spoofed RTLO attachment filename (\`%E2%80%AE\` removed) | \`${normalizedKeys.k2}\` |
 | Stage 3 (Trivia) | Base64 on \`http://${config.dummyLaptopIp}:${config.dummyLaptopPort}\` | \`${normalizedKeys.k3}\` |
-| Stage 4 (SHAttered) | 5 trivia words joined with hyphens | \`${normalizedKeys.k4}\` |
+| Stage 4 (SHAttered) | Auto-derived after confirming all 5 Yes/No trivia cards | \`${normalizedKeys.k4}\` |
 | Stage 5 (XOR) | First 8 hex chars of shared SHAttered SHA-1 | \`${normalizedKeys.k5}\` |
 | Stage 6 (Cert) | CyberChef XOR Brute Force on \`stage5-vault.bin\` | \`${normalizedKeys.k6}\` |
 | Stage 7 (Attribution) | SAN DNS / OU inside \`stage6-cert.pem\` | \`${normalizedKeys.k7}\` |

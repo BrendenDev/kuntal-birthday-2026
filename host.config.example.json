@@ -2,7 +2,7 @@
   "caseUrl": "https://brendendev.github.io/kuntal-birthday-2026/",
   "dummyLaptopIp": "192.168.1.50",
   "dummyLaptopPort": 31337,
-  "hostName": "Brendan",
+  "hostName": "Brenden",
   "secondPupName": "[Second Pup]",
   "kuntalAge": "",
   "hostOverrideCode": "host-override-2026",
@@ -11,37 +11,31 @@
     "k1": "icmp-exfil-0x2026",
     "k2": "Gift_Card_Codes_rcs.exe",
     "k3": "port-31337-elitedummy",
-    "k4": "biryani-mario-samosa-aria-bike",
     "k5": "38762cf7",
     "k6": "xor-is-not-aes-4096",
     "k7": "trust-me-bro-1969",
-    "k8": "brendan"
+    "k8": "brenden"
   },
   "trivia": [
     {
       "id": "q1",
-      "question": "Favorite Indian dish?",
-      "placeholder": "One word (e.g. biryani)"
+      "question": "Favorite Indian dish?"
     },
     {
       "id": "q2",
-      "question": "First game or console he loved?",
-      "placeholder": "One word (e.g. mario)"
+      "question": "First game or console he loved?"
     },
     {
       "id": "q3",
-      "question": "Go-to snack?",
-      "placeholder": "One word (e.g. samosa)"
+      "question": "Go-to snack?"
     },
     {
       "id": "q4",
-      "question": "Which pet is most likely to sit on his laptop?",
-      "placeholder": "Pet's name"
+      "question": "Which pet is most likely to sit on his laptop?"
     },
     {
       "id": "q5",
-      "question": "Hike or bike ride?",
-      "placeholder": "hike or bike"
+      "question": "Hike or bike ride?"
     }
   ],
   "ashleyMessage": "[HOST: Replace this placeholder in host.config.json or private-assets/ashley_message.md with Ashley's real birthday message.]\n\nHappy Birthday, Kuntal!\n\nThank you for being the calmest incident responder in every room, at work and at home. We wanted to build something that lets you show off what you love doing while everyone cheers you on.\n\nWe love you so much—from Aria, Leo, Teddy, [Second Pup], and all of us.\n\n— Ashley"

@@ -1,6 +1,6 @@
 import "./styles.css";
 import { IDS_ALERT_MESSAGE, initAntiCheeseDefenses, isAdminBypassBait } from "./antiCheese.ts";
-import { decryptStage, type EncryptedBundle } from "./crypto.ts";
+import { decryptStage, normalizeKey, type EncryptedBundle } from "./crypto.ts";
 import {
   escapeHtml,
   renderStage0Body,
@@ -23,7 +23,8 @@ import type {
   Stage5Payload,
   Stage6Payload,
   Stage7Payload,
-  Stage8Payload
+  Stage8Payload,
+  ToolReference
 } from "./types.ts";
 
 const SESSION_KEY = "kuntal_ir_progress_v1";
@@ -39,10 +40,27 @@ const STAGE_TITLES = [
   "8: Reveal"
 ];
 
-const STAGE_0_HINTS = [
-  "Open `evidence.pcap` in Wireshark and filter with `icmp` to skip the noisy HTTP traffic.",
-  "Click the ICMP Echo Request packet and check the ASCII packet bytes pane at the bottom.",
-  "Copy the exact string after `ACCESS_KEY=` and submit it below."
+const STAGE_0_TOOLS: ToolReference[] = [
+  {
+    name: "Wireshark / tshark",
+    syntax: 'tshark -r evidence.pcap -Y "icmp" -V',
+    note: "Inspects packet captures and filters by protocol or ASCII payload."
+  },
+  {
+    name: "strings",
+    syntax: "strings evidence.pcap | grep -i access_key",
+    note: "Extracts printable ASCII text directly from a capture file."
+  },
+  {
+    name: "John the Ripper",
+    syntax: "john --wordlist=rockyou.txt evidence.pcap",
+    note: "Runs dictionary cracking against extracted OS password hashes."
+  },
+  {
+    name: "traceroute",
+    syntax: "traceroute evidence.pcap",
+    note: "Maps layer-3 network hops to an active remote destination."
+  }
 ];
 
 interface SavedAttempt {
@@ -54,8 +72,9 @@ interface SavedAttempt {
 interface AppState {
   bundle: EncryptedBundle | null;
   unlocked: Map<number, AnyStagePayload>;
+  attempts: Map<number, SavedAttempt>;
   activeStage: number;
-  revealedHints: Map<number, number>;
+  revealedToolkit: Set<number>;
   stageEnteredAt: number;
   errorBanner: string;
 }
@@ -63,13 +82,15 @@ interface AppState {
 const state: AppState = {
   bundle: null,
   unlocked: new Map(),
+  attempts: new Map(),
   activeStage: 0,
-  revealedHints: new Map(),
+  revealedToolkit: new Set(),
   stageEnteredAt: Date.now(),
   errorBanner: ""
 };
 
 function saveAttempt(attempt: SavedAttempt): void {
+  state.attempts.set(attempt.stage, attempt);
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     const list: SavedAttempt[] = raw ? JSON.parse(raw) : [];
@@ -93,6 +114,7 @@ async function restoreSession(bundle: EncryptedBundle): Promise<void> {
       try {
         const payload = await decryptStage<AnyStagePayload>(rec, item.key, item.isOverride);
         state.unlocked.set(item.stage, payload);
+        state.attempts.set(item.stage, item);
         state.activeStage = item.stage;
       } catch {
         break;
@@ -103,11 +125,11 @@ async function restoreSession(bundle: EncryptedBundle): Promise<void> {
   }
 }
 
-function getHintsForStage(stage: number): string[] {
-  if (stage === 0) return STAGE_0_HINTS;
+function getToolsForStage(stage: number): ToolReference[] {
+  if (stage === 0) return STAGE_0_TOOLS;
   const payload = state.unlocked.get(stage);
-  if (payload && "hints" in payload) {
-    return payload.hints;
+  if (payload && "tools" in payload && Array.isArray(payload.tools)) {
+    return payload.tools;
   }
   return [];
 }
@@ -240,33 +262,36 @@ function render(): void {
     ? `<div class="callout danger" role="alert"><strong>${escapeHtml(state.errorBanner)}</strong></div>`
     : "";
 
-  const hints = getHintsForStage(state.activeStage);
-  const revealedCount = state.revealedHints.get(state.activeStage) ?? 0;
-  const visibleHints = hints.slice(0, revealedCount);
-  const hintsHtml =
-    hints.length > 0
+  const tools = getToolsForStage(state.activeStage);
+  const toolkitOpen = state.revealedToolkit.has(state.activeStage);
+  const toolkitHtml =
+    tools.length > 0
       ? `
       <div class="hints-box">
         <div class="hints-header">
-          <strong>Progressive Hints (${revealedCount}/${hints.length})</strong>
-          ${
-            revealedCount < hints.length
-              ? `<button type="button" class="btn ghost" id="btn-reveal-hint">Reveal Hint #${revealedCount + 1}</button>`
-              : `<span style="color: var(--muted); font-size: 0.9rem;">All hints revealed</span>`
-          }
+          <strong>Stage ${state.activeStage} Toolkit &amp; Command Reference</strong>
+          <button type="button" class="btn ghost" id="btn-toggle-toolkit">
+            ${toolkitOpen ? "Hide Toolkit" : "Reveal Tools & Syntax"}
+          </button>
         </div>
         ${
-          visibleHints.length > 0
-            ? `<ol style="margin: 0.75rem 0 0; padding-left: 1.35rem;">${visibleHints
-                .map((h) => `<li>${escapeHtml(h)}</li>`)
-                .join("")}</ol>`
-            : `<p style="margin: 0.45rem 0 0; color: var(--muted); font-size: 0.95rem;">Need a nudge? Reveal a hint anytime so the party keeps moving.</p>`
+          toolkitOpen
+            ? `<div class="toolkit-grid">${tools
+                .map(
+                  (t) => `
+                  <div class="tool-item">
+                    <div><strong>${escapeHtml(t.name)}</strong> &mdash; <span style="color: var(--muted);">${escapeHtml(t.note)}</span></div>
+                    <div class="code-block" style="margin-top: 0.45rem; padding: 0.6rem 0.85rem;">${escapeHtml(t.syntax)}</div>
+                  </div>`
+                )
+                .join("")}</div>`
+            : `<p style="margin: 0.45rem 0 0; color: var(--muted); font-size: 0.95rem;">Need a command reference? Reveal the suggested tools for this stage (watch out for decoys).</p>`
         }
       </div>`
       : "";
 
   const unlockPromptHtml =
-    canUnlockNext && state.activeStage !== 7
+    canUnlockNext && state.activeStage !== 3 && state.activeStage !== 7
       ? `
       <div class="unlock-panel">
         <label for="stage-key-input"><strong>Submit Key to Decrypt Stage ${nextStage}:</strong></label>
@@ -282,7 +307,7 @@ function render(): void {
           <button type="button" class="btn primary" id="btn-unlock-next">Decrypt Stage ${nextStage}</button>
         </div>
       </div>`
-      : state.activeStage < 8 && state.unlocked.has(nextStage)
+      : state.activeStage < 8 && state.activeStage !== 3 && state.unlocked.has(nextStage)
         ? `
         <div class="unlock-panel">
           <button type="button" class="btn success" id="btn-goto-next">Proceed to Stage ${nextStage} &rarr;</button>
@@ -303,7 +328,7 @@ function render(): void {
       <main class="card">
         <div id="stage-body"></div>
         ${unlockPromptHtml}
-        ${hintsHtml}
+        ${toolkitHtml}
       </main>
       <footer class="footer-bar">
         <span>Real client-side PBKDF2 + AES-256-GCM stage chaining</span>
@@ -341,9 +366,21 @@ function render(): void {
     } else if (s === 2 && payload) {
       renderStage2(body, payload as Stage2Payload);
     } else if (s === 3 && payload) {
-      renderStage3(body, payload as Stage3Payload, (phrase) => {
-        const keyInput = app.querySelector<HTMLInputElement>("#stage-key-input");
-        if (keyInput) keyInput.value = phrase;
+      const stage4AlreadyUnlocked = state.unlocked.has(4);
+      renderStage3(body, payload as Stage3Payload, stage4AlreadyUnlocked, () => {
+        if (stage4AlreadyUnlocked) {
+          state.activeStage = 4;
+          state.errorBanner = "";
+          render();
+          return;
+        }
+        const stage3Attempt = state.attempts.get(3);
+        if (!stage3Attempt) return;
+        if (stage3Attempt.isOverride) {
+          void attemptUnlock(4, stage3Attempt.key, true);
+        } else {
+          void attemptUnlock(4, `${normalizeKey(stage3Attempt.key)}::trivia-complete`, false);
+        }
       });
     } else if (s === 4 && payload) {
       renderStage4(body, payload as Stage4Payload, state.unlocked.has(5));
@@ -377,9 +414,12 @@ function render(): void {
     render();
   });
 
-  app.querySelector("#btn-reveal-hint")?.addEventListener("click", () => {
-    const current = state.revealedHints.get(state.activeStage) ?? 0;
-    state.revealedHints.set(state.activeStage, current + 1);
+  app.querySelector("#btn-toggle-toolkit")?.addEventListener("click", () => {
+    if (state.revealedToolkit.has(state.activeStage)) {
+      state.revealedToolkit.delete(state.activeStage);
+    } else {
+      state.revealedToolkit.add(state.activeStage);
+    }
     render();
   });
 
@@ -388,7 +428,8 @@ function render(): void {
   app.querySelector("#btn-reset-case")?.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_KEY);
     state.unlocked.clear();
-    state.revealedHints.clear();
+    state.attempts.clear();
+    state.revealedToolkit.clear();
     state.activeStage = 0;
     state.errorBanner = "";
     state.stageEnteredAt = Date.now();
@@ -413,17 +454,10 @@ async function boot(): Promise<void> {
         : "Failed to initialize encrypted case bundle.";
   }
 
-  // Gentle auto-hint unlock after 2 minutes on any active unsolved stage so the party never stalls.
   setInterval(() => {
     const s = state.activeStage;
     if (s >= 8 || state.unlocked.has(s + 1)) return;
-    const hints = getHintsForStage(s);
-    const revealed = state.revealedHints.get(s) ?? 0;
     const elapsedSec = Math.floor((Date.now() - state.stageEnteredAt) / 1000);
-    if (elapsedSec >= 120 && revealed === 0 && hints.length > 0) {
-      state.revealedHints.set(s, 1);
-      render();
-    }
     const timerEl = document.querySelector("#stage-timer");
     if (timerEl) {
       const mins = Math.floor(elapsedSec / 60);
