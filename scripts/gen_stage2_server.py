@@ -246,6 +246,23 @@ K3_B64 = "{k3_b64}"
 BASE_DIR = Path(__file__).resolve().parent
 VAULT_PATH = BASE_DIR / "vault.enc.json"
 MEDIA_DIR = BASE_DIR / "media"
+DROP_VIDEO_DIR = BASE_DIR / "drop-vijay-video-here"
+DROP_AUDIO_DIR = BASE_DIR / "drop-music-here"
+VIDEO_EXTS = {{".mp4", ".mov", ".webm", ".m4v"}}
+AUDIO_EXTS = {{".mp3", ".m4a", ".wav", ".ogg", ".webm"}}
+AUDIO_MIMES = {{
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".webm": "audio/webm",
+}}
+VIDEO_MIMES = {{
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+}}
 UNLOCK_TOKENS: set[str] = set()
 
 
@@ -256,6 +273,27 @@ def find_media_file(prefix: str) -> Path | None:
         if path.is_file() and path.stem == prefix:
             return path
     return None
+
+
+def find_drop_file(drop_dir: Path, exts: set[str]) -> Path | None:
+    if not drop_dir.exists():
+        return None
+    matches = [
+        p for p in drop_dir.iterdir()
+        if p.is_file() and p.suffix.lower() in exts
+    ]
+    if not matches:
+        return None
+    matches.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return matches[0]
+
+
+def find_vijay_video() -> Path | None:
+    return find_drop_file(DROP_VIDEO_DIR, VIDEO_EXTS) or find_media_file("vijay_video")
+
+
+def find_slideshow_audio() -> Path | None:
+    return find_drop_file(DROP_AUDIO_DIR, AUDIO_EXTS) or find_media_file("slideshow_music")
 
 
 def normalize_key(raw: str) -> str:
@@ -915,7 +953,7 @@ INDEX_HTML = r"""<!doctype html>
 
         root.innerHTML =
           `<div class="phase-card" id="slideshow-phase">` +
-          `<div class="cinema-top"><span>LOOKING BACK AT THIS YEAR // KUNTAL &amp; ASHLEY</span><span>PHASE 2 OF 3</span></div>` +
+          `<div class="cinema-top"><span>LOOKING BACK AT THIS YEAR // KUNTAL &amp; ASHLEY</span><span>${{hasVideo ? "PHASE 2 OF 3" : "PHASE 1 OF 2"}}</span></div>` +
           `<div class="music-bar">` +
           `<div><strong style="color:#22ff88;">SOUNDTRACK:</strong> grentperez - Old With You</div>` +
           `${{musicHtml}}</div>` +
@@ -1005,7 +1043,7 @@ INDEX_HTML = r"""<!doctype html>
           `</div>` +
           `<div class="letter">${{esc(vault.giftMessage)}}</div>` +
           `<div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-bottom:1.25rem;">` +
-          `<button type="button" id="btn-replay-video">Replay Video</button>` +
+          (hasVideo ? `<button type="button" id="btn-replay-video">Replay Video</button>` : "") +
           `<button type="button" id="btn-replay-show">Replay Slideshow</button>` +
           `<button type="button" class="success" id="btn-save-case">Save case file</button>` +
           `</div>` +
@@ -1018,12 +1056,14 @@ INDEX_HTML = r"""<!doctype html>
         root.querySelectorAll(".photo-card").forEach((el) => {{
           el.addEventListener("click", () => openLightbox(vault.photos[Number(el.dataset.idx)]));
         }});
-        root.querySelector("#btn-replay-video").addEventListener("click", renderVideoPhase);
+        const replayVidBtn = root.querySelector("#btn-replay-video");
+        if (replayVidBtn) replayVidBtn.addEventListener("click", renderVideoPhase);
         root.querySelector("#btn-replay-show").addEventListener("click", renderSlideshowPhase);
         root.querySelector("#btn-save-case").addEventListener("click", () => saveCaseFile(vault));
       }}
 
-      renderVideoPhase();
+      if (hasVideo) renderVideoPhase();
+      else renderSlideshowPhase();
     }}
 
     document.getElementById("unlock-btn").addEventListener("click", unlockVault);
@@ -1037,19 +1077,19 @@ INDEX_HTML = r"""<!doctype html>
 
 
 class VaultHandler(BaseHTTPRequestHandler):
-    def serve_media(self, prefix: str, query_str: str) -> None:
+    def serve_media(self, media_path: Path | None, mime_map: dict[str, str], query_str: str) -> None:
         params = urllib.parse.parse_qs(query_str)
         token = (params.get("token") or [""])[0]
         if not token or token not in UNLOCK_TOKENS:
             self.send_response(403)
             self.end_headers()
             return
-        media_path = find_media_file(prefix)
         if not media_path:
             self.send_response(404)
             self.end_headers()
             return
-        ctype, _ = mimetypes.guess_type(str(media_path))
+        ext = media_path.suffix.lower()
+        ctype = mime_map.get(ext) or mimetypes.guess_type(str(media_path))[0]
         content_type = ctype or "application/octet-stream"
         data = media_path.read_bytes()
         total = len(data)
@@ -1088,10 +1128,10 @@ class VaultHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if parsed.path == "/api/video":
-            self.serve_media("vijay_video", parsed.query)
+            self.serve_media(find_vijay_video(), VIDEO_MIMES, parsed.query)
             return
         if parsed.path == "/api/audio":
-            self.serve_media("slideshow_music", parsed.query)
+            self.serve_media(find_slideshow_audio(), AUDIO_MIMES, parsed.query)
             return
         self.send_response(404)
         self.end_headers()
@@ -1115,8 +1155,8 @@ class VaultHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "vault": vault,
                     "token": token,
-                    "hasVideo": find_media_file("vijay_video") is not None,
-                    "hasLocalAudio": find_media_file("slideshow_music") is not None,
+                    "hasVideo": find_vijay_video() is not None,
+                    "hasLocalAudio": find_slideshow_audio() is not None,
                 }}
             ).encode("utf-8")
             self.send_response(200)
@@ -1245,10 +1285,21 @@ def main() -> None:
     if audio_dir.exists():
         audios = sorted(
             f for f in audio_dir.iterdir()
-            if f.is_file() and f.suffix.lower() in {".mp3", ".m4a", ".wav", ".ogg"}
+            if f.is_file() and f.suffix.lower() in {".mp3", ".m4a", ".wav", ".ogg", ".webm"}
         )
         if audios:
             shutil.copy2(audios[0], media_out / f"slideshow_music{audios[0].suffix.lower()}")
+
+    drop_video_dir = out_dir / "drop-vijay-video-here"
+    drop_audio_dir = out_dir / "drop-music-here"
+    drop_video_dir.mkdir(parents=True, exist_ok=True)
+    drop_audio_dir.mkdir(parents=True, exist_ok=True)
+    (drop_video_dir / "DROP_VIDEO_HERE.txt").write_text(
+        "Drop Vijay's video (.mp4, .mov, .webm, or .m4v) into this folder via File Explorer.\n"
+        "Any filename works, and you do NOT need to restart python server.py.\n"
+        "If this folder is empty when the vault unlocks, it automatically skips straight to the slideshow.\n",
+        encoding="utf-8",
+    )
 
     envelope = encrypt_vault(vault_payload, vault_password)
     vault_path = out_dir / "vault.enc.json"
@@ -1268,11 +1319,11 @@ def main() -> None:
 
     readme = f"""# Stage 2 & Stage 8 Dummy Attack Vault Server: Setup Guide
 
-Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `media/`, `README.md`) onto your spare/dummy Windows laptop before the party.
+Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `media/`, `drop-vijay-video-here/`, `drop-music-here/`, `README.md`) onto your spare/dummy Windows laptop before the party.
 
-## Optional Media Inputs (Drop In Before Running `npm run build:assets`)
-- **Vijay's Video:** Put `.mp4` / `.mov` / `.webm` into `private-assets/video/` (plays automatically first when unlocked).
-- **Offline Slideshow Music (Optional Fallback):** Put `grentperez - Old With You` `.mp3` / `.m4a` into `private-assets/audio/` if you want local playback instead of the embedded YouTube player.
+## Quick-Drop Folders (No Restart Needed!)
+- **Vijay's Video (`dummy-server/drop-vijay-video-here/`):** Drop any `.mp4`, `.mov`, `.webm`, or `.m4v` file directly into this folder via File Explorer (even after `python server.py` is already running). If no video is present when the vault is unlocked, it automatically skips straight to the slideshow.
+- **Slideshow Music (`media/` or `dummy-server/drop-music-here/`):** `slideshow.m4a` (`grentperez - Old With You`) is pre-bundled into `media/` from `private-assets/audio/`, or you can drop an `.mp3`/`.m4a` override into `drop-music-here/`.
 
 ## Configured Target
 - **Expected LAN IP:** `{ip}`
