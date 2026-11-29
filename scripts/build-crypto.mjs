@@ -84,8 +84,45 @@ function makePlaceholderSvgDataUrl(title, subtitle, accentColor) {
   return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 }
 
+function makeMysterySlideSvg(headline, title, subtitle) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050b0f"/>
+      <stop offset="100%" stop-color="#0e1d26"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" rx="18" fill="url(#bg)"/>
+  <rect x="28" y="28" width="904" height="584" rx="12" fill="none" stroke="#ffb000" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="480" y="255" text-anchor="middle" fill="#22ff88" font-family="JetBrains Mono, Consolas, monospace" font-size="140" font-weight="700">${headline}</text>
+  <text x="480" y="365" text-anchor="middle" fill="#e2f7f2" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700">${title}</text>
+  <text x="480" y="420" text-anchor="middle" fill="#7aa3a8" font-family="Segoe UI, Arial, sans-serif" font-size="22">${subtitle}</text>
+</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
+}
+
+function formatSlideCaption(filename) {
+  const stem = path.basename(filename, path.extname(filename));
+  const match = stem.match(/^(\d+)_([A-Za-z]+)_(\d+)$/);
+  if (match) {
+    const label = match[2];
+    const idx = Number.parseInt(match[3], 10);
+    if (label === "Memories") {
+      return `Special Moment #${idx}`;
+    }
+    return `${label} (#${idx})`;
+  }
+  const clean = stem.replace(/[-_]+/g, " ").replace(/^\d+\s*/, "");
+  return clean || "Birthday Memory";
+}
+
 function loadAlbumPhotos(config) {
-  const photosDir = path.join(ROOT_DIR, "private-assets", "photos");
+  const webDir = path.join(ROOT_DIR, "private-assets", "photos-web");
+  const fullDir = path.join(ROOT_DIR, "private-assets", "photos");
+  const photosDir =
+    fs.existsSync(webDir) && fs.readdirSync(webDir).some((n) => !n.startsWith("."))
+      ? webDir
+      : fullDir;
   const supported = new Map([
     [".jpg", "image/jpeg"],
     [".jpeg", "image/jpeg"],
@@ -100,19 +137,34 @@ function loadAlbumPhotos(config) {
       .filter((name) => supported.has(path.extname(name).toLowerCase()))
       .sort();
     if (files.length > 0) {
-      return files.map((file) => {
+      const realSlides = files.map((file) => {
         const ext = path.extname(file).toLowerCase();
         const mime = supported.get(ext);
         const data = fs.readFileSync(path.join(photosDir, file));
-        const caption = path
-          .basename(file, path.extname(file))
-          .replace(/[-_]+/g, " ")
-          .replace(/^\d+\s*/, "");
         return {
-          caption: caption || "Birthday Memory",
+          caption: formatSlideCaption(file),
           dataUrl: `data:${mime};base64,${data.toString("base64")}`
         };
       });
+      realSlides.push(
+        {
+          caption: "November: Kuntal's 32nd Birthday (Tonight's photo goes here)",
+          dataUrl: makeMysterySlideSvg(
+            "?",
+            "November: Kuntal's 32nd Birthday",
+            "Saving this frame for tonight's birthday photo."
+          )
+        },
+        {
+          caption: "The Chapters Ahead (Growing Old Together)",
+          dataUrl: makeMysterySlideSvg(
+            "?",
+            "The Chapters Still Ahead",
+            "Here is to every milestone still to come."
+          )
+        }
+      );
+      return realSlides;
     }
   }
 
@@ -419,7 +471,8 @@ function buildStagePayloads(config) {
         id: "ca",
         name: "Trust Me Bro CA",
         role: "1969 Certificate Authority",
-        alibi: "Expired before Unix epoch even warmed up."
+        alibi: "Expired before Unix epoch even warmed up.",
+        photoDataUrl: loadSuspectPhoto(["trustmebro", "ca"])
       },
       {
         id: "insider",

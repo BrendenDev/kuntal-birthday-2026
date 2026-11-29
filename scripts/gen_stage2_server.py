@@ -8,6 +8,7 @@ import hmac
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 from config_loader import ROOT_DIR, load_host_config
@@ -62,7 +63,37 @@ def make_placeholder_svg_data_url(title: str, subtitle: str, accent: str) -> str
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
-def load_album_photos(cfg: dict) -> list[dict[str, str]]:
+def format_slide_caption(filename: str) -> tuple[str, str]:
+    stem = Path(filename).stem
+    match = re.match(r"^(\d+)_([A-Za-z]+)_(\d+)$", stem)
+    if match:
+        label = match.group(2)
+        idx = int(match.group(3))
+        if label == "Memories":
+            return "Memories", f"Special Moment #{idx}"
+        return label, f"{label} (#{idx})"
+    clean = re.sub(r"^\d+\s*", "", re.sub(r"[-_]+", " ", stem)).strip()
+    return "Memories", (clean or "Birthday Memory")
+
+
+def make_mystery_slide_svg(headline: str, title: str, subtitle: str) -> str:
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050b0f"/>
+      <stop offset="100%" stop-color="#0e1d26"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" rx="18" fill="url(#bg)"/>
+  <rect x="28" y="28" width="904" height="584" rx="12" fill="none" stroke="#ffb000" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="480" y="255" text-anchor="middle" fill="#22ff88" font-family="JetBrains Mono, Consolas, monospace" font-size="140" font-weight="700">{headline}</text>
+  <text x="480" y="365" text-anchor="middle" fill="#e2f7f2" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700">{title}</text>
+  <text x="480" y="420" text-anchor="middle" fill="#7aa3a8" font-family="Segoe UI, Arial, sans-serif" font-size="22">{subtitle}</text>
+</svg>"""
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
+def load_album_photos(cfg: dict) -> list[dict[str, object]]:
     photos_dir = ROOT_DIR / "private-assets" / "photos"
     if photos_dir.exists():
         files = sorted(
@@ -70,22 +101,50 @@ def load_album_photos(cfg: dict) -> list[dict[str, str]]:
             if f.is_file() and f.suffix.lower() in SUPPORTED_IMAGE_MIMES
         )
         if files:
-            result = []
+            result: list[dict[str, object]] = []
             for file in files:
                 mime = SUPPORTED_IMAGE_MIMES[file.suffix.lower()]
-                caption = re.sub(r"^\d+\s*", "", re.sub(r"[-_]+", " ", file.stem)).strip()
+                month, caption = format_slide_caption(file.name)
                 result.append(
                     {
-                        "caption": caption or "Birthday Memory",
+                        "month": month,
+                        "caption": caption,
+                        "isMystery": False,
                         "dataUrl": f"data:{mime};base64,{base64.b64encode(file.read_bytes()).decode('ascii')}",
                     }
                 )
+            result.extend(
+                [
+                    {
+                        "month": "November",
+                        "caption": "Kuntal's 32nd Birthday (Tonight's photo goes here)",
+                        "isMystery": True,
+                        "dataUrl": make_mystery_slide_svg(
+                            "?",
+                            "November: Kuntal's 32nd Birthday",
+                            "Saving this frame for tonight's birthday photo.",
+                        ),
+                    },
+                    {
+                        "month": "The Future",
+                        "caption": "The Chapters Still Ahead (Growing Old Together)",
+                        "isMystery": True,
+                        "dataUrl": make_mystery_slide_svg(
+                            "?",
+                            "The Chapters Still Ahead",
+                            "Here is to every milestone still to come.",
+                        ),
+                    },
+                ]
+            )
             return result
 
     second_pup = cfg.get("secondPupName", "[Second Pup]")
     return [
         {
+            "month": "Highlights",
             "caption": "Placeholder Photo 1: Birthday Memories",
+            "isMystery": False,
             "dataUrl": make_placeholder_svg_data_url(
                 "Photo Slot 01: Birthday Memories",
                 "Add JPG/PNG/WebP photos to private-assets/photos/",
@@ -93,19 +152,13 @@ def load_album_photos(cfg: dict) -> list[dict[str, str]]:
             ),
         },
         {
+            "month": "The Crew",
             "caption": f"Placeholder Photo 2: Aria, Leo, Teddy & {second_pup}",
+            "isMystery": False,
             "dataUrl": make_placeholder_svg_data_url(
                 "Photo Slot 02: The Pet Crew",
                 f"Aria, Leo, Teddy & {second_pup}",
                 "#10b981",
-            ),
-        },
-        {
-            "caption": "Placeholder Photo 3: Adventures & Memories",
-            "dataUrl": make_placeholder_svg_data_url(
-                "Photo Slot 03: Birthday Highlights",
-                "Locked inside the Dummy Server Vault",
-                "#f59e0b",
             ),
         },
     ]
@@ -180,14 +233,29 @@ import base64
 import hashlib
 import hmac
 import json
+import mimetypes
 import re
+import secrets
 import threading
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PORT = {port}
 K3_B64 = "{k3_b64}"
-VAULT_PATH = Path(__file__).resolve().parent / "vault.enc.json"
+BASE_DIR = Path(__file__).resolve().parent
+VAULT_PATH = BASE_DIR / "vault.enc.json"
+MEDIA_DIR = BASE_DIR / "media"
+UNLOCK_TOKENS: set[str] = set()
+
+
+def find_media_file(prefix: str) -> Path | None:
+    if not MEDIA_DIR.exists():
+        return None
+    for path in sorted(MEDIA_DIR.iterdir()):
+        if path.is_file() and path.stem == prefix:
+            return path
+    return None
 
 
 def normalize_key(raw: str) -> str:
@@ -450,6 +518,140 @@ INDEX_HTML = r"""<!doctype html>
       white-space: pre-wrap;
       font-size: 0.92rem;
     }}
+    .phase-card {{
+      animation: fadeSlideIn 0.38s ease-out;
+    }}
+    .phase-exit {{
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }}
+    .cinema-box {{
+      background: #030709;
+      border: 1px solid #15333a;
+      border-top: 2px solid #00e5ff;
+      border-radius: 4px;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 1.25rem;
+    }}
+    .cinema-top {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 0.85rem;
+      color: #00e5ff;
+      margin-bottom: 0.75rem;
+    }}
+    video.vijay-player {{
+      width: 100%;
+      max-height: 62vh;
+      border-radius: 4px;
+      background: #000000;
+      display: block;
+    }}
+    .music-bar {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      background: #061016;
+      border: 1px solid #15333a;
+      border-left: 3px solid #22ff88;
+      border-radius: 4px;
+      padding: 0.65rem 1rem;
+      margin-bottom: 1rem;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 0.82rem;
+      color: #e2f7f2;
+    }}
+    .yt-frame {{
+      width: 280px;
+      height: 58px;
+      border: 1px solid #15333a;
+      border-radius: 4px;
+      background: #000000;
+    }}
+    .slide-stage {{
+      position: relative;
+      background: #020507;
+      border: 1px solid #15333a;
+      border-radius: 4px;
+      overflow: hidden;
+      min-height: 460px;
+      display: grid;
+      place-items: center;
+    }}
+    .slide-stage img {{
+      width: 100%;
+      max-height: 62vh;
+      object-fit: contain;
+      display: block;
+      animation: kenBurns 5.4s ease-out forwards;
+    }}
+    .slide-overlay {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+      background: #071016;
+      border-top: 1px solid #15333a;
+      font-family: "JetBrains Mono", Consolas, monospace;
+    }}
+    .month-badge {{
+      display: inline-block;
+      background: #083823;
+      border: 1px solid #22ff88;
+      color: #22ff88;
+      padding: 0.2rem 0.65rem;
+      border-radius: 3px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-right: 0.65rem;
+    }}
+    .slide-progress-track {{
+      height: 4px;
+      background: #091319;
+      overflow: hidden;
+    }}
+    .slide-progress-fill {{
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22ff88, #00e5ff);
+      transition: width 0.25s linear;
+    }}
+    .ctrl-row {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      margin-top: 1rem;
+    }}
+    .congrats-card {{
+      background: linear-gradient(135deg, #0b181f, #111d18);
+      border: 1px solid #22ff88;
+      border-left: 4px solid #ffb000;
+      border-radius: 4px;
+      padding: 1.4rem 1.65rem;
+      margin: 1.25rem 0;
+      animation: fadeSlideIn 0.4s ease 0.1s both;
+    }}
+    .congrats-card h2 {{
+      margin: 0 0 0.4rem;
+      color: #ffb000;
+      font-size: 1.55rem;
+    }}
+    @keyframes kenBurns {{
+      from {{ opacity: 0.15; transform: scale(1.03); }}
+      to {{ opacity: 1; transform: scale(1); }}
+    }}
     @keyframes fadeSlideIn {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: translateY(0); }} }}
     @keyframes stampIn {{ from {{ opacity: 0; transform: scale(0.95); }} to {{ opacity: 1; transform: scale(1); }} }}
     @keyframes barFill {{ from {{ width: 0%; }} to {{ width: 100%; }} }}
@@ -654,23 +856,174 @@ INDEX_HTML = r"""<!doctype html>
         strip.innerHTML = `<span>LOCKER DECRYPTED // PORT {port}</span><span>STATUS: INCIDENT CLOSED</span>`;
       }}
       box.classList.add("unlocked");
+      startUnlockedExperience(unlocked, vault, data.token, Boolean(data.hasVideo), Boolean(data.hasLocalAudio));
+    }}
 
-      unlocked.hidden = false;
-      unlocked.innerHTML =
-        `<div class="unlock-hero">` +
-        `<h1 style="color:#22ff88;font-size:2.75rem;margin:0 0 0.35rem;">${{esc(vault.headline)}}</h1>` +
-        `<p style="font-size:1.5rem;margin:0;color:#e2f7f2;">${{esc(vault.subtitle)}}</p></div>` +
-        `<div class="letter">${{esc(vault.giftMessage)}}</div>` +
-        `<div class="gallery">${{vault.photos.map((p, i) =>
-          `<div class="photo-card" data-idx="${{i}}" style="animation-delay:${{0.28 + i * 0.1}}s;"><img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" /><div class="photo-caption">${{esc(p.caption)}}</div></div>`
-        ).join("")}}</div>` +
-        `<div style="margin-bottom:1rem;"><button type="button" class="success" id="btn-save-case">Save case file</button></div>` +
-        `<pre class="summary">${{esc(vault.caseSummary)}}</pre>`;
+    function startUnlockedExperience(root, vault, token, hasVideo, hasLocalAudio) {{
+      let slideIdx = 0;
+      let playing = true;
+      let slideTimer = 0;
 
-      unlocked.querySelectorAll(".photo-card").forEach((el) => {{
-        el.addEventListener("click", () => openLightbox(vault.photos[Number(el.dataset.idx)]));
-      }});
-      document.getElementById("btn-save-case").addEventListener("click", () => saveCaseFile(vault));
+      function stopTimers() {{
+        if (slideTimer) {{
+          clearTimeout(slideTimer);
+          slideTimer = 0;
+        }}
+        const vid = root.querySelector("#vijay-video");
+        if (vid && !vid.paused) vid.pause();
+      }}
+
+      function renderVideoPhase() {{
+        stopTimers();
+        const videoSrc = `/api/video?token=${{encodeURIComponent(token)}}`;
+        root.hidden = false;
+        root.innerHTML =
+          `<div class="phase-card" id="video-phase">` +
+          `<div class="cinema-box">` +
+          `<div class="cinema-top"><span>DECRYPTED TRANSMISSION // MESSAGE FROM VIJAY</span><span>PHASE 1 OF 3</span></div>` +
+          (hasVideo
+            ? `<video class="vijay-player" id="vijay-video" src="${{videoSrc}}" controls autoplay playsinline></video>`
+            : `<div style="padding:2.2rem 1.5rem;text-align:center;border:1px dashed #15333a;border-radius:4px;">` +
+              `<h2 style="color:#00e5ff;margin-top:0;">Video Slot Ready for Vijay</h2>` +
+              `<p style="color:#7aa3a8;margin-bottom:0;">Once Vijay sends the video, place it inside <code>private-assets/video/</code> and rebuild assets.</p>` +
+              `</div>`) +
+          `<div class="ctrl-row" style="justify-content:flex-end;">` +
+          `<button type="button" class="success" id="btn-to-slideshow">Continue to Slideshow &rarr;</button>` +
+          `</div></div></div>`;
+
+        const next = () => renderSlideshowPhase();
+        root.querySelector("#btn-to-slideshow").addEventListener("click", next);
+        const vid = root.querySelector("#vijay-video");
+        if (vid) {{
+          vid.addEventListener("ended", next);
+        }}
+      }}
+
+      function renderSlideshowPhase() {{
+        stopTimers();
+        slideIdx = 0;
+        playing = true;
+        const photos = vault.photos || [];
+        const audioSrc = `/api/audio?token=${{encodeURIComponent(token)}}`;
+        const ytId = vault.youtubeVideoId || "1kPFYpYqDLc";
+        const ytLink = `https://www.youtube.com/watch?v=${{ytId}}`;
+        const musicHtml = hasLocalAudio
+          ? `<audio id="bg-audio" src="${{audioSrc}}" controls autoplay loop style="height:36px;"></audio>`
+          : `<div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">` +
+            `<iframe class="yt-frame" src="https://www.youtube.com/embed/${{ytId}}?autoplay=1&loop=1&playlist=${{ytId}}&rel=0" title="grentperez - Old With You" allow="autoplay; encrypted-media" allowfullscreen></iframe>` +
+            `<a href="${{ytLink}}" target="_blank" rel="noopener noreferrer" style="color:#00e5ff;text-decoration:underline;">Open in YouTube</a></div>`;
+
+        root.innerHTML =
+          `<div class="phase-card" id="slideshow-phase">` +
+          `<div class="cinema-top"><span>LOOKING BACK AT THIS YEAR // KUNTAL &amp; ASHLEY</span><span>PHASE 2 OF 3</span></div>` +
+          `<div class="music-bar">` +
+          `<div><strong style="color:#22ff88;">SOUNDTRACK:</strong> grentperez - Old With You</div>` +
+          `${{musicHtml}}</div>` +
+          `<div class="cinema-box" style="padding:0;overflow:hidden;">` +
+          `<div class="slide-stage" id="slide-stage"></div>` +
+          `<div class="slide-progress-track"><div class="slide-progress-fill" id="slide-progress"></div></div>` +
+          `<div class="slide-overlay">` +
+          `<div><span class="month-badge" id="slide-month"></span><span id="slide-caption"></span></div>` +
+          `<div id="slide-counter" style="color:#7aa3a8;font-size:0.85rem;"></div>` +
+          `</div></div>` +
+          `<div class="ctrl-row">` +
+          `<div style="display:flex;gap:0.55rem;flex-wrap:wrap;">` +
+          `<button type="button" id="btn-prev-slide">&larr; Prev</button>` +
+          `<button type="button" id="btn-toggle-play">Pause</button>` +
+          `<button type="button" id="btn-next-slide">Next &rarr;</button>` +
+          `</div>` +
+          `<button type="button" class="success" id="btn-to-finale">Skip to Finale &rarr;</button>` +
+          `</div></div>`;
+
+        const stageEl = root.querySelector("#slide-stage");
+        const monthEl = root.querySelector("#slide-month");
+        const capEl = root.querySelector("#slide-caption");
+        const cntEl = root.querySelector("#slide-counter");
+        const progEl = root.querySelector("#slide-progress");
+        const toggleBtn = root.querySelector("#btn-toggle-play");
+
+        function scheduleNext() {{
+          if (slideTimer) clearTimeout(slideTimer);
+          if (!playing || photos.length === 0) return;
+          const current = photos[slideIdx];
+          const delay = current && current.isMystery ? 6000 : 4800;
+          slideTimer = setTimeout(() => {{
+            if (slideIdx + 1 >= photos.length) {{
+              renderFinalePhase();
+            }} else {{
+              slideIdx += 1;
+              showSlide(slideIdx);
+            }}
+          }}, delay);
+        }}
+
+        function showSlide(idx) {{
+          if (photos.length === 0) return;
+          const p = photos[idx];
+          stageEl.innerHTML = `<img key="${{idx}}" src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" />`;
+          monthEl.textContent = p.month || "MEMORY";
+          capEl.textContent = p.caption || "";
+          cntEl.textContent = `${{idx + 1}} / ${{photos.length}}`;
+          progEl.style.width = `${{Math.round(((idx + 1) / photos.length) * 100)}}%`;
+          scheduleNext();
+        }}
+
+        root.querySelector("#btn-prev-slide").addEventListener("click", () => {{
+          slideIdx = (slideIdx - 1 + photos.length) % photos.length;
+          showSlide(slideIdx);
+        }});
+        root.querySelector("#btn-next-slide").addEventListener("click", () => {{
+          if (slideIdx + 1 >= photos.length) {{
+            renderFinalePhase();
+          }} else {{
+            slideIdx += 1;
+            showSlide(slideIdx);
+          }}
+        }});
+        toggleBtn.addEventListener("click", () => {{
+          playing = !playing;
+          toggleBtn.textContent = playing ? "Pause" : "Play";
+          if (playing) scheduleNext();
+          else if (slideTimer) clearTimeout(slideTimer);
+        }});
+        root.querySelector("#btn-to-finale").addEventListener("click", renderFinalePhase);
+
+        if (photos.length > 0) showSlide(0);
+        else renderFinalePhase();
+      }}
+
+      function renderFinalePhase() {{
+        stopTimers();
+        root.innerHTML =
+          `<div class="phase-card" id="finale-phase">` +
+          `<div class="unlock-hero">` +
+          `<h1 style="color:#22ff88;font-size:2.75rem;margin:0 0 0.35rem;">${{esc(vault.headline)}}</h1>` +
+          `<p style="font-size:1.5rem;margin:0;color:#e2f7f2;">${{esc(vault.subtitle)}}</p></div>` +
+          `<div class="congrats-card">` +
+          `<h2>${{esc(vault.finaleTitle || "Happy 32nd Birthday, Kuntal & Congrats on Your Master's, Ashley!")}}</h2>` +
+          `<p style="margin:0;color:#e2f7f2;font-size:1.12rem;">${{esc(vault.finaleBody || "Wishing you both a lifetime of happiness and growing old together.")}}</p>` +
+          `</div>` +
+          `<div class="letter">${{esc(vault.giftMessage)}}</div>` +
+          `<div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-bottom:1.25rem;">` +
+          `<button type="button" id="btn-replay-video">Replay Video</button>` +
+          `<button type="button" id="btn-replay-show">Replay Slideshow</button>` +
+          `<button type="button" class="success" id="btn-save-case">Save case file</button>` +
+          `</div>` +
+          `<div class="gallery">${{(vault.photos || []).map((p, i) =>
+            `<div class="photo-card" data-idx="${{i}}" style="animation-delay:${{0.12 + i * 0.04}}s;"><img src="${{p.dataUrl}}" alt="${{esc(p.caption)}}" /><div class="photo-caption">${{esc(p.caption)}}</div></div>`
+          ).join("")}}</div>` +
+          `<pre class="summary">${{esc(vault.caseSummary)}}</pre>` +
+          `</div>`;
+
+        root.querySelectorAll(".photo-card").forEach((el) => {{
+          el.addEventListener("click", () => openLightbox(vault.photos[Number(el.dataset.idx)]));
+        }});
+        root.querySelector("#btn-replay-video").addEventListener("click", renderVideoPhase);
+        root.querySelector("#btn-replay-show").addEventListener("click", renderSlideshowPhase);
+        root.querySelector("#btn-save-case").addEventListener("click", () => saveCaseFile(vault));
+      }}
+
+      renderVideoPhase();
     }}
 
     document.getElementById("unlock-btn").addEventListener("click", unlockVault);
@@ -684,14 +1037,61 @@ INDEX_HTML = r"""<!doctype html>
 
 
 class VaultHandler(BaseHTTPRequestHandler):
+    def serve_media(self, prefix: str, query_str: str) -> None:
+        params = urllib.parse.parse_qs(query_str)
+        token = (params.get("token") or [""])[0]
+        if not token or token not in UNLOCK_TOKENS:
+            self.send_response(403)
+            self.end_headers()
+            return
+        media_path = find_media_file(prefix)
+        if not media_path:
+            self.send_response(404)
+            self.end_headers()
+            return
+        ctype, _ = mimetypes.guess_type(str(media_path))
+        content_type = ctype or "application/octet-stream"
+        data = media_path.read_bytes()
+        total = len(data)
+        range_header = self.headers.get("Range")
+        if range_header and range_header.startswith("bytes="):
+            spec = range_header[6:].split(",", 1)[0].strip()
+            start_str, _, end_str = spec.partition("-")
+            start = int(start_str) if start_str else 0
+            end = int(end_str) if end_str else total - 1
+            end = min(end, total - 1)
+            if start <= end < total:
+                chunk = data[start : end + 1]
+                self.send_response(206)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {{start}}-{{end}}/{{total}}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(total))
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self) -> None:
-        if self.path.split("?", 1)[0] in ("/", "/index.html"):
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path in ("/", "/index.html"):
             body = INDEX_HTML.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+        if parsed.path == "/api/video":
+            self.serve_media("vijay_video", parsed.query)
+            return
+        if parsed.path == "/api/audio":
+            self.serve_media("slideshow_music", parsed.query)
             return
         self.send_response(404)
         self.end_headers()
@@ -708,7 +1108,17 @@ class VaultHandler(BaseHTTPRequestHandler):
             password = str(data.get("password", ""))
             envelope = json.loads(VAULT_PATH.read_text(encoding="utf-8"))
             vault = decrypt_vault(envelope, password)
-            payload = json.dumps({{"ok": True, "vault": vault}}).encode("utf-8")
+            token = secrets.token_urlsafe(24)
+            UNLOCK_TOKENS.add(token)
+            payload = json.dumps(
+                {{
+                    "ok": True,
+                    "vault": vault,
+                    "token": token,
+                    "hasVideo": find_media_file("vijay_video") is not None,
+                    "hasLocalAudio": find_media_file("slideshow_music") is not None,
+                }}
+            ).encode("utf-8")
             self.send_response(200)
         except Exception:
             payload = json.dumps({{"ok": False, "error": "Invalid vault password. Keep cracking!"}}).encode("utf-8")
@@ -799,6 +1209,12 @@ def main() -> None:
     vault_payload = {
         "headline": "INCIDENT CLOSED.",
         "subtitle": subtitle,
+        "finaleTitle": "Happy 32nd Birthday, Kuntal & Congrats on Your Master's, Ashley!",
+        "finaleBody": (
+            "Congratulations to Ashley on earning her Master's degree, and happy 32nd birthday to Kuntal! "
+            "Wishing the two of you a lifetime of laughter, adventures, and growing old together happily."
+        ),
+        "youtubeVideoId": "1kPFYpYqDLc",
         "giftMessage": load_gift_message(cfg),
         "photos": load_album_photos(cfg),
         "caseSummary": "\n".join(
@@ -810,6 +1226,29 @@ def main() -> None:
             ]
         ),
     }
+
+    media_out = out_dir / "media"
+    if media_out.exists():
+        shutil.rmtree(media_out)
+    media_out.mkdir(parents=True, exist_ok=True)
+
+    video_dir = ROOT_DIR / "private-assets" / "video"
+    if video_dir.exists():
+        videos = sorted(
+            f for f in video_dir.iterdir()
+            if f.is_file() and f.suffix.lower() in {".mp4", ".mov", ".webm", ".m4v"}
+        )
+        if videos:
+            shutil.copy2(videos[0], media_out / f"vijay_video{videos[0].suffix.lower()}")
+
+    audio_dir = ROOT_DIR / "private-assets" / "audio"
+    if audio_dir.exists():
+        audios = sorted(
+            f for f in audio_dir.iterdir()
+            if f.is_file() and f.suffix.lower() in {".mp3", ".m4a", ".wav", ".ogg"}
+        )
+        if audios:
+            shutil.copy2(audios[0], media_out / f"slideshow_music{audios[0].suffix.lower()}")
 
     envelope = encrypt_vault(vault_payload, vault_password)
     vault_path = out_dir / "vault.enc.json"
@@ -829,7 +1268,11 @@ def main() -> None:
 
     readme = f"""# Stage 2 & Stage 8 Dummy Attack Vault Server: Setup Guide
 
-Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `README.md`) onto your spare/dummy Windows laptop before the party.
+Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `media/`, `README.md`) onto your spare/dummy Windows laptop before the party.
+
+## Optional Media Inputs (Drop In Before Running `npm run build:assets`)
+- **Vijay's Video:** Put `.mp4` / `.mov` / `.webm` into `private-assets/video/` (plays automatically first when unlocked).
+- **Offline Slideshow Music (Optional Fallback):** Put `grentperez - Old With You` `.mp3` / `.m4a` into `private-assets/audio/` if you want local playback instead of the embedded YouTube player.
 
 ## Configured Target
 - **Expected LAN IP:** `{ip}`

@@ -61,10 +61,29 @@ function main() {
   });
 
   for (const file of codeAndBundleFiles) {
-    const content = fs.readFileSync(file, "utf8").toLowerCase();
+    const rel = path.relative(DIST, file).replace(/\\/g, "/");
+    let content = fs.readFileSync(file, "utf8");
+    if (rel === "data/stages.enc.json") {
+      // Only check non-ciphertext metadata in stages.enc.json; random AES-GCM base64 bytes can collide with short strings.
+      const parsed = JSON.parse(content);
+      const stripped = {
+        ...parsed,
+        stages: (parsed.stages || []).map((st) => {
+          for (const slot of ["primary", "override"]) {
+            const env = st[slot];
+            if (!env || typeof env.ciphertext !== "string" || env.ciphertext.length < 16) {
+              throw new Error(`Invalid encrypted envelope in stages.enc.json stage ${st.stage}`);
+            }
+          }
+          return { stage: st.stage, label: st.label };
+        })
+      };
+      content = JSON.stringify(stripped);
+    }
+    const lower = content.toLowerCase();
     for (const secret of secretsToCheck) {
-      if (content.includes(String(secret).toLowerCase())) {
-        throw new Error(`Secret "${secret}" leaked in built file: ${path.relative(DIST, file)}`);
+      if (lower.includes(String(secret).toLowerCase())) {
+        throw new Error(`Secret "${secret}" leaked in built file: ${rel}`);
       }
     }
   }
