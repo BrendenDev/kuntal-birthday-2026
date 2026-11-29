@@ -323,8 +323,8 @@ function buildStagePayloads(config) {
       },
       {
         name: "curl + base64",
-        syntax: "curl -s http://[ip]:[port] && echo \"<BASE64>\" | base64 -d",
-        note: "Fetches HTTP banner text and decodes Base64 payloads on the CLI."
+        syntax: "curl -is http://[ip]:[port] && echo \"<BASE64>\" | base64 -d",
+        note: "Fetches HTTP response headers/body and decodes Base64 payloads on the CLI."
       }
     ]
   };

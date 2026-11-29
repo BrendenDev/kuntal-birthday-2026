@@ -728,10 +728,7 @@ INDEX_HTML = r"""<!doctype html>
           The stolen gift archive and birthday message are sealed inside <code>vault.enc.json</code>.
         </p>
 
-        <div style="border-top:1px solid #5c1a2a; padding-top:1rem; margin-top:1.25rem;">
-          <strong>[DEBUG_TRACE] SLOPPY ATTACKER BASE64 LEAK:</strong>
-          <div class="token-box" id="stage3-b64">{k3_b64}</div>
-        </div>
+        <!-- TODO: disable /debug-trace endpoint before party night -->
 
         <div style="border-top:1px solid #5c1a2a; padding-top:1.25rem; margin-top:1.25rem;">
           <label for="vault-pw"><strong>locker@rogue-node:~$ unlock --password</strong></label>
@@ -899,6 +896,7 @@ INDEX_HTML = r"""<!doctype html>
     }}
 
     function startUnlockedExperience(root, vault, token, hasVideo, hasLocalAudio) {{
+      root.hidden = false;
       let slideIdx = 0;
       let playing = true;
       let slideTimer = 0;
@@ -940,6 +938,7 @@ INDEX_HTML = r"""<!doctype html>
 
       function renderSlideshowPhase() {{
         stopTimers();
+        root.hidden = false;
         slideIdx = 0;
         playing = true;
         const photos = vault.photos || [];
@@ -1029,10 +1028,13 @@ INDEX_HTML = r"""<!doctype html>
 
         if (photos.length > 0) showSlide(0);
         else renderFinalePhase();
+        const audioEl = root.querySelector("#bg-audio");
+        if (audioEl) audioEl.play().catch(() => {{}});
       }}
 
       function renderFinalePhase() {{
         stopTimers();
+        root.hidden = false;
         root.innerHTML =
           `<div class="phase-card" id="finale-phase">` +
           `<div class="unlock-hero">` +
@@ -1124,9 +1126,35 @@ class VaultHandler(BaseHTTPRequestHandler):
             body = INDEX_HTML.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("X-Debug-Endpoint", "/debug-trace")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+        if parsed.path == "/robots.txt":
+            body = b"User-agent: *\\nDisallow: /debug-trace\\nDisallow: /api/unlock\\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parsed.path in ("/debug-trace", "/debug"):
+            payload = json.dumps(
+                {{
+                    "service": "rogue-birthday-vault",
+                    "port": PORT,
+                    "debug_mode": True,
+                    "warning": "TODO disable debug trace before locking Brenden's gift",
+                    "leaked_stage_token_b64": K3_B64,
+                }},
+                indent=2,
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
             return
         if parsed.path == "/api/video":
             self.serve_media(find_vijay_video(), VIDEO_MIMES, parsed.query)
@@ -1365,7 +1393,8 @@ Copy this entire `dummy-server/` folder (`server.py`, `vault.enc.json`, `media/`
 6. **Smoke Test from Another Machine:**
    ```powershell
    nmap -sV -p {port} {ip}
-   curl http://{ip}:{port}
+   curl -i http://{ip}:{port}
+   curl http://{ip}:{port}/debug-trace
    ```
 
 ## Post-Party Cleanup
