@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /admin
+Disallow: /keys
+Disallow: /super_secret_unencrypted_album.html
