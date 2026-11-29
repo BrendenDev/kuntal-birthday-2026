@@ -946,7 +946,8 @@ INDEX_HTML = r"""<!doctype html>
         const ytId = vault.youtubeVideoId || "1kPFYpYqDLc";
         const ytLink = `https://www.youtube.com/watch?v=${{ytId}}`;
         const musicHtml = hasLocalAudio
-          ? `<audio id="bg-audio" src="${{audioSrc}}" controls autoplay loop style="height:36px;"></audio>`
+          ? `<audio id="bg-audio" src="${{audioSrc}}" autoplay loop hidden></audio>` +
+            `<button type="button" id="btn-mute-audio" style="padding:0.4rem 0.85rem;font-size:0.82rem;">Mute Music</button>`
           : `<div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">` +
             `<iframe class="yt-frame" src="https://www.youtube.com/embed/${{ytId}}?autoplay=1&loop=1&playlist=${{ytId}}&rel=0" title="grentperez - Old With You" allow="autoplay; encrypted-media" allowfullscreen></iframe>` +
             `<a href="${{ytLink}}" target="_blank" rel="noopener noreferrer" style="color:#00e5ff;text-decoration:underline;">Open in YouTube</a></div>`;
@@ -970,7 +971,6 @@ INDEX_HTML = r"""<!doctype html>
           `<button type="button" id="btn-toggle-play">Pause</button>` +
           `<button type="button" id="btn-next-slide">Next &rarr;</button>` +
           `</div>` +
-          `<button type="button" class="success" id="btn-to-finale">Skip to Finale &rarr;</button>` +
           `</div></div>`;
 
         const stageEl = root.querySelector("#slide-stage");
@@ -1024,12 +1024,18 @@ INDEX_HTML = r"""<!doctype html>
           if (playing) scheduleNext();
           else if (slideTimer) clearTimeout(slideTimer);
         }});
-        root.querySelector("#btn-to-finale").addEventListener("click", renderFinalePhase);
 
         if (photos.length > 0) showSlide(0);
         else renderFinalePhase();
         const audioEl = root.querySelector("#bg-audio");
+        const muteBtn = root.querySelector("#btn-mute-audio");
         if (audioEl) audioEl.play().catch(() => {{}});
+        if (audioEl && muteBtn) {{
+          muteBtn.addEventListener("click", () => {{
+            audioEl.muted = !audioEl.muted;
+            muteBtn.textContent = audioEl.muted ? "Unmute Music" : "Mute Music";
+          }});
+        }}
       }}
 
       function renderFinalePhase() {{
@@ -1039,10 +1045,8 @@ INDEX_HTML = r"""<!doctype html>
           `<div class="phase-card" id="finale-phase">` +
           `<div class="unlock-hero">` +
           `<h1 style="color:#22ff88;font-size:2.75rem;margin:0 0 0.35rem;">${{esc(vault.headline)}}</h1>` +
-          `<p style="font-size:1.5rem;margin:0;color:#e2f7f2;">${{esc(vault.subtitle)}}</p></div>` +
-          `<div class="congrats-card">` +
-          `<h2>${{esc(vault.finaleTitle || "Happy 32nd Birthday, Kuntal & Congrats on Your Master's, Ashley!")}}</h2>` +
-          `<p style="margin:0;color:#e2f7f2;font-size:1.12rem;">${{esc(vault.finaleBody || "Wishing you both a lifetime of happiness and growing old together.")}}</p>` +
+          `<p style="font-size:1.5rem;margin:0 0 0.35rem;color:#e2f7f2;">${{esc(vault.subtitle)}}</p>` +
+          `<p style="font-size:1.18rem;margin:0;color:#ffb000;font-weight:600;">${{esc(vault.finaleTitle || "Happy 32nd Birthday, Kuntal & Congrats on Your Master's, Ashley!")}}</p>` +
           `</div>` +
           `<div class="letter">${{esc(vault.giftMessage)}}</div>` +
           `<div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-bottom:1.25rem;">` +
